@@ -10,52 +10,19 @@ the real RAG, mapped by normalized stroke.
 """
 
 import logging
-import threading
 import time
 
 import numpy as np
 
 from ..gripper import CLOSE as GRIPPER_CLOSE_RAD
+from .mailbox import PhysicsMailbox
 
 log = logging.getLogger("marvin.twin")
 
 ARM_JOINTS = [[f"Joint{i}_L" for i in range(1, 8)], [f"Joint{i}_R" for i in range(1, 8)]]
 
-
-class IsaacPhysicsAdapter:
-    """Thread-safe mailbox between the 1 kHz controller thread and the sim loop."""
-
-    def __init__(self):
-        self._lock = threading.Lock()
-        self._pos_deg = np.zeros((2, 7))
-        self._vel_deg = np.zeros((2, 7))
-        self._target_deg = [None, None]       # pending joint targets per arm
-        self._grip_fraction = [1.0, 1.0]
-
-    # --- called from the controller thread ---
-    def get_joint_state(self):
-        with self._lock:
-            return self._pos_deg.copy(), self._vel_deg.copy()
-
-    def set_joint_target(self, arm_idx, pos_deg7):
-        with self._lock:
-            self._target_deg[arm_idx] = np.asarray(pos_deg7, dtype=np.float64).copy()
-
-    def set_gripper_fraction(self, arm_idx, fraction):
-        with self._lock:
-            self._grip_fraction[arm_idx] = float(fraction)
-
-    # --- called from the sim loop ---
-    def publish_state(self, pos_deg, vel_deg):
-        with self._lock:
-            self._pos_deg[:] = pos_deg
-            self._vel_deg[:] = vel_deg
-
-    def consume(self):
-        with self._lock:
-            targets = [t.copy() if t is not None else None for t in self._target_deg]
-            grips = list(self._grip_fraction)
-            return targets, grips
+# Backward-compatible name: the mailbox is backend-neutral and lives in mailbox.py.
+IsaacPhysicsAdapter = PhysicsMailbox
 
 
 def run_twin_sim(sim, robot, adapter, render=False, physics_hz=120.0,

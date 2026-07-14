@@ -1,14 +1,18 @@
 #!/usr/bin/env python3
-"""Digital twin: Isaac Sim Marvin driven by the UNMODIFIED vendor control stack.
+"""Digital twin: a simulated Marvin driven by the UNMODIFIED vendor control stack.
 
-Starts Isaac Sim with assets/Marvin_M6_Robotiq_jason.usd plus a virtual Marvin
-controller speaking the real controller's UDP protocol (ports 4729/4730).
-Anything built on TJ_FX_ROBOT_CONTRL_SDK — DEMO_PYTHON showcases, marvin_web,
-marvin_gui, teleop, the RAG gripper API — can connect to this machine's IP
-exactly as it would to the real robot at 192.168.1.190.
+Starts a physics backend (Isaac Sim or MuJoCo) plus a virtual Marvin controller
+speaking the real controller's UDP protocol (ports 4729/4730). Anything built
+on TJ_FX_ROBOT_CONTRL_SDK — DEMO_PYTHON showcases, marvin_web, marvin_gui,
+teleop, the RAG gripper API — can connect to this machine's IP exactly as it
+would to the real robot at 192.168.1.190.
 
-    $ISAACSIM_PYTHON_EXE scripts/run_digital_twin.py          # headless
-    $ISAACSIM_PYTHON_EXE scripts/run_digital_twin.py --gui    # watch it live
+    # Isaac Sim backend (Robotiq-gripper USD; needs the Isaac python):
+    $ISAACSIM_PYTHON_EXE scripts/run_digital_twin.py [--gui]
+
+    # MuJoCo backend (real RAG-gripper URDF from tianji_base; any python
+    # with `pip install mujoco numpy`, e.g. this repo's .venv-mj):
+    .venv-mj/bin/python scripts/run_digital_twin.py --backend mujoco [--gui]
 
 Then from any client on this machine/LAN (SDK completely unmodified):
     robot = Marvin_Robot(); robot.connect('<this machine IP>')
@@ -24,18 +28,29 @@ import os
 import socket
 import sys
 import threading
-import time
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, REPO_ROOT)
 
-from marvin import env as menv  # noqa: E402
-
 parser = argparse.ArgumentParser()
-parser.add_argument("--usd", default=menv.DEFAULT_USD)
+parser.add_argument("--backend", choices=["isaacsim", "isaac", "mujoco"], default="isaacsim",
+                    help="physics backend (isaacsim needs $ISAACSIM_PYTHON_EXE; "
+                         "mujoco needs `pip install mujoco`)")
 parser.add_argument("--gui", action="store_true")
+parser.add_argument("--usd", default=None, help="[isaacsim] robot USD path")
+parser.add_argument("--urdf", default=None, help="[mujoco] robot URDF path "
+                    "(default: tianji_base combined marvin_with_grippers.urdf)")
+parser.add_argument("--scene", choices=["none", "pickplace"], default="none",
+                    help="task scene: none = robot only (default); pickplace = table + "
+                         "three cubes in front of the robot (both backends)")
+parser.add_argument("--env-usd", default=None,
+                    help="[isaacsim] reference an environment USD as backdrop; paths without "
+                         "a scheme resolve against the Isaac assets root, e.g. "
+                         "'Isaac/Environments/Grid/default_environment.usd' or "
+                         "'Isaac/Environments/Simple_Room/simple_room.usd'")
 parser.add_argument("--bind-ip", default="0.0.0.0", help="interface for the controller UDP socket")
-parser.add_argument("--physics-hz", type=float, default=120.0)
+parser.add_argument("--physics-hz", type=float, default=120.0, help="[isaacsim] sim step rate "
+                    "(mujoco runs at its 500 Hz model timestep)")
 parser.add_argument("--state-hz", type=float, default=1000.0, help="state stream rate to the SDK")
 parser.add_argument("--duration", type=float, default=0.0, help="seconds to run (0 = until closed)")
 parser.add_argument("--quiet", action="store_true", help="do not log every SDK command")
@@ -57,36 +72,88 @@ def host_ip():
         return "<this-machine-ip>"
 
 
-menv.launch(headless=not args.gui)
+def banner(backend):
+    log.info("=" * 62)
+    log.info("DIGITAL TWIN READY (%s) — connect the unmodified SDK to %s", backend, host_ip())
+    log.info("  e.g.  robot = Marvin_Robot(); robot.connect('%s')", host_ip())
+    log.info("=" * 62)
 
-from marvin.robot import MarvinM6  # noqa: E402
-from marvin.twin.controller import VirtualMarvinController  # noqa: E402
-from marvin.twin.isaac_bridge import IsaacPhysicsAdapter, run_twin_sim  # noqa: E402
 
-sim = menv.MarvinEnv(usd_path=args.usd)
-robot = MarvinM6(sim)
-sim.reset()
-robot.initialize()
-for _ in range(60):     # settle before exposing state
-    sim.step(render=False)
+def main_mujoco():
+    try:
+        import mujoco  # noqa: F401
+    except ImportError:
+        sys.exit("mujoco backend needs `pip install mujoco numpy` "
+                 "(e.g. use this repo's .venv-mj/bin/python)")
+    from marvin.twin.controller import VirtualMarvinController
+    from marvin.twin.mailbox import PhysicsMailbox
+    from marvin.twin.mujoco_bridge import DEFAULT_URDF, build_marvin_model, run_twin_sim_mujoco
 
-adapter = IsaacPhysicsAdapter()
-controller = VirtualMarvinController(adapter, bind_ip=args.bind_ip,
-                                     state_hz=args.state_hz,
-                                     log_commands=not args.quiet).start()
+    if args.env_usd:
+        log.warning("--env-usd is isaacsim-only, ignored for the mujoco backend")
+    model, act_ids = build_marvin_model(args.urdf or DEFAULT_URDF, scene=args.scene)
+    adapter = PhysicsMailbox()
+    controller = VirtualMarvinController(adapter, bind_ip=args.bind_ip,
+                                         state_hz=args.state_hz,
+                                         log_commands=not args.quiet).start()
+    banner("mujoco")
+    try:
+        run_twin_sim_mujoco(model, act_ids, adapter, gui=args.gui,
+                            duration=args.duration, stop_event=threading.Event())
+    except KeyboardInterrupt:
+        pass
+    finally:
+        controller.stop()
 
-log.info("=" * 62)
-log.info("DIGITAL TWIN READY — connect the unmodified SDK to %s", host_ip())
-log.info("  e.g.  robot = Marvin_Robot(); robot.connect('%s')", host_ip())
-log.info("=" * 62)
 
-stop_event = threading.Event()
-try:
-    run_twin_sim(sim, robot, adapter, render=args.gui,
-                 physics_hz=args.physics_hz, duration=args.duration,
-                 stop_event=stop_event)
-except KeyboardInterrupt:
-    pass
-finally:
-    controller.stop()
-    sim.close()
+def main_isaac():
+    from marvin import env as menv
+    menv.launch(headless=not args.gui)
+
+    from marvin.robot import MarvinM6
+    from marvin.twin.controller import VirtualMarvinController
+    from marvin.twin.isaac_bridge import IsaacPhysicsAdapter, run_twin_sim
+
+    sim = menv.MarvinEnv(usd_path=args.usd or menv.DEFAULT_USD)
+    if args.env_usd:
+        from marvin import scenes
+        used = scenes.reference_environment_usd(sim, args.env_usd)
+        log.info("environment referenced: %s", used)
+    if args.scene == "pickplace":
+        from marvin import scenes
+        scenes.add_pickplace_isaac(sim)
+        log.info("pickplace scene: table at x=%.2f, %d cubes", scenes.TABLE_CENTER[0],
+                 len(scenes.CUBES))
+    robot = MarvinM6(sim)
+    sim.reset()
+    robot.initialize()
+    if args.scene != "none":
+        from marvin import scenes
+        try:
+            scenes.strengthen_isaac_fingers(robot)
+            log.info("finger drives strengthened for grasping (kp 1000)")
+        except Exception:
+            log.exception("could not strengthen finger drives — grasps may slip")
+    for _ in range(60):     # settle before exposing state
+        sim.step(render=False)
+
+    adapter = IsaacPhysicsAdapter()
+    controller = VirtualMarvinController(adapter, bind_ip=args.bind_ip,
+                                         state_hz=args.state_hz,
+                                         log_commands=not args.quiet).start()
+    banner("isaacsim")
+    try:
+        run_twin_sim(sim, robot, adapter, render=args.gui,
+                     physics_hz=args.physics_hz, duration=args.duration,
+                     stop_event=threading.Event())
+    except KeyboardInterrupt:
+        pass
+    finally:
+        controller.stop()
+        sim.close()
+
+
+if args.backend == "mujoco":
+    main_mujoco()
+else:
+    main_isaac()

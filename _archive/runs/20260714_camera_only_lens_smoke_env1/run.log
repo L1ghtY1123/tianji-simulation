@@ -1,239 +1,0 @@
-Replaying Franka EEF trace on Tianji IK
-Trace host: /srv/robotics/shared/tianji/simulation/traces/franka_eef_trace_batch10_latest.npz
-Task:       TianjiBananaInBowlTask
-Num envs:   1
-Tianji USD host: /home/xuan/shared/tianji/仿真用/runs/20260714_camera_only_lens_smoke_env1/runner_compatible.usd
-Tianji USD container: /workspace/tianji_runtime_asset/runner_compatible.usd
-Align start: 0
-Rotate positions with frame rot: 0
-IK root position: 0 0 -0.697
-Start hold steps: 60
-Policy/output name: franka_eef_trace_tianji_ik
-Replay diagnostics: /home/xuan/shared/tianji/仿真用/runs/20260714_camera_only_lens_smoke_env1/diagnostics/replay.npz
-Replay runner: /workspace/tianji_robolab_extension/tianji_robolab/policies/cosmos3/run_tianji_trace_replay_legacy_dls.py
-Tianji left init joints: 0.261799387799 -0.628318530718 -0.165806278939 -1.431169986635 0.139626340160 0.017453292520 -1.544616388015
-Tianji right init joints: -0.191986217719 -0.584685299418 -0.043633231300 -1.221730476396 0.017453292520 -0.113446401380 1.466076571675
-lscpu: failed to determine number of CPUs: /sys/devices/system/cpu/possible: No such file or directory
-cat: '/sys/devices/system/cpu/cpu*/cpufreq/scaling_governor': No such file or directory
-[Warning] [simulation_app.simulation_app] Modules: ['omni.kit_app'] were loaded before SimulationApp was started and might not be loaded correctly.
-[Warning] [simulation_app.simulation_app] Please check to make sure no extra omniverse or pxr modules are imported before the call to SimulationApp(...)
-[Info] [carb] Logging to file: /isaac-sim/kit/logs/Kit/Isaac-Sim/5.0/kit_20260714_031721.log
-2026-07-14T03:17:22Z [503ms] [Warning] [carb.windowing-glfw.plugin] GLFW initialization failed.
-2026-07-14T03:17:22Z [503ms] [Warning] [carb] Failed to startup plugin carb.windowing-glfw.plugin (interfaces: [carb::windowing::IGLContext v1.0],[carb::windowing::IWindowing v1.5]) (impl: carb.windowing-glfw.plugin)
-2026-07-14T03:17:22Z [513ms] [Warning] [omni.platforminfo.plugin] failed to open the default display.  Can't verify X Server version.
-
-|---------------------------------------------------------------------------------------------|
-| Driver Version: 580.173.02    | Graphics API: Vulkan
-|=============================================================================================|
-| GPU | Name                             | Active | LDA | GPU Memory | Vendor-ID | LUID       |
-|     |                                  |        |     |            | Device-ID | UUID       |
-|     |                                  |        |     |            | Bus-ID    |            |
-|---------------------------------------------------------------------------------------------|
-| 0   | NVIDIA RTX PRO 6000 Blackwell .. | Yes: 0 |     | 98133   MB | 10de      | 0          |
-|     |                                  |        |     |            | 2bb1      | 3ff53336.. |
-|     |                                  |        |     |            | 1         |            |
-|=============================================================================================|
-| OS: 22.04.5 LTS (Jammy Jellyfish) ubuntu, Version: 22.04.5, Kernel: 6.14.0-27-generic
-| Processor: AMD Ryzen 9 9950X 16-Core Processor
-| Cores: 16 | Logical Cores: 32
-|---------------------------------------------------------------------------------------------|
-| Total Memory (MB): 257379 | Free Memory: 221561
-| Total Page/Swap (MB): 8191 | Free Page/Swap: 3916
-|---------------------------------------------------------------------------------------------|
-2026-07-14T03:17:23Z [1,169ms] [Warning] [gpu.foundation.plugin] validateIommu. A failure occurred when cheking IOMMU status.
-2026-07-14T03:17:24Z [2,245ms] [Warning] [carb.windowing-glfw.plugin] GLFW initialization failed.
-2026-07-14T03:17:24Z [2,245ms] [Warning] [carb] Failed to startup plugin carb.windowing-glfw.plugin (interfaces: [carb::windowing::IGLContext v1.0],[carb::windowing::IWindowing v1.5]) (impl: carb.windowing-glfw.plugin)
-2026-07-14T03:17:24Z [2,268ms] [Warning] [carb.windowing-glfw.plugin] GLFW initialization failed.
-2026-07-14T03:17:24Z [2,268ms] [Warning] [carb] Failed to startup plugin carb.windowing-glfw.plugin (interfaces: [carb::windowing::IGLContext v1.0],[carb::windowing::IWindowing v1.5]) (impl: carb.windowing-glfw.plugin)
-2026-07-14T03:17:24Z [2,274ms] [Warning] [carb.windowing-glfw.plugin] GLFW initialization failed.
-2026-07-14T03:17:24Z [2,274ms] [Warning] [carb] Failed to startup plugin carb.windowing-glfw.plugin (interfaces: [carb::windowing::IGLContext v1.0],[carb::windowing::IWindowing v1.5]) (impl: carb.windowing-glfw.plugin)
-2026-07-14T03:17:24Z [2,314ms] [Warning] [carb.windowing-glfw.plugin] GLFW initialization failed.
-2026-07-14T03:17:24Z [2,314ms] [Warning] [carb] Failed to startup plugin carb.windowing-glfw.plugin (interfaces: [carb::windowing::IGLContext v1.0],[carb::windowing::IWindowing v1.5]) (impl: carb.windowing-glfw.plugin)
-2026-07-14T03:17:24Z [2,315ms] [Warning] [carb.windowing-glfw.plugin] GLFW initialization failed.
-2026-07-14T03:17:24Z [2,315ms] [Warning] [carb] Failed to startup plugin carb.windowing-glfw.plugin (interfaces: [carb::windowing::IGLContext v1.0],[carb::windowing::IWindowing v1.5]) (impl: carb.windowing-glfw.plugin)
-2026-07-14T03:17:24Z [2,316ms] [Warning] [carb.windowing-glfw.plugin] GLFW initialization failed.
-Warp CUDA error: Failed to get driver entry point 'cuDeviceGetUuid' (CUDA error 1)
-Warp CUDA error: Function cuDeviceGetUuid_f: a suitable driver entry point was not found
-Warp CUDA error 36: API call is not supported in the installed CUDA driver (in function cuda_init, /builds/omniverse/warp/warp/native/warp.cu:277)
-[INFO][AppLauncher]: Using device: cuda:0
-[INFO][AppLauncher]: Loading experience file: /isaac-sim/kit/python/lib/python3.11/site-packages/isaaclab/apps/isaaclab.python.headless.rendering.kit
-[96m[RoboLab] Registering 1 task(s): ['TianjiBananaInBowlTask'][0m
-[TianjiLegacyDLSReplay] replay_max_steps=218
-2026-07-14T03:17:24Z [2,316ms] [Warning] [carb] Failed to startup plugin carb.windowing-glfw.plugin (interfaces: [carb::windowing::IGLContext v1.0],[carb::windowing::IWindowing v1.5]) (impl: carb.windowing-glfw.plugin)
-2026-07-14T03:17:24Z [2,836ms] [Warning] [omni.log] Source: omni.hydra was already registered.
-2026-07-14T03:17:26Z [4,486ms] [Warning] [omni.isaac.dynamic_control] omni.isaac.dynamic_control is deprecated as of Isaac Sim 4.5. No action is needed from end-users.
-2026-07-14T03:17:29Z [7,730ms] [Warning] [pxr.Semantics] pxr.Semantics is deprecated - please use Semantics instead
-2026-07-14T03:17:29Z [7,910ms] [Warning] [omni.replicator.core.scripts.extension] No material configuration file, adding configuration to material settings directly.
-2026-07-14T03:17:34Z [12,785ms] [Warning] [usdrt.population.plugin] using high frequency span is disabled
-2026-07-14T03:17:34Z [12,868ms] [Warning] [carb] Acquiring non optional plugin interface which is not listed as dependency: [carb::dictionary::ISerializer v1.1] (plugin: carb.dictionary.serializer-json.plugin), by client: carb.scenerenderer-rtx.plugin. Add it to CARB_PLUGIN_IMPL_DEPS() macro of a client.
-2026-07-14T03:17:41Z [19,397ms] [Warning] [usdrt.hydra.fabric_scene_delegate.plugin] using high frequency span is disabled
-2026-07-14T03:17:41Z [19,397ms] [Warning] [usdrt.hydra.fabric_scene_delegate.plugin] using high frequency span is disabled
-2026-07-14T03:17:41Z [19,398ms] [Warning] [usdrt.hydra.fabric_scene_delegate.plugin] using high frequency span with attrs is disabled
-2026-07-14T03:17:41Z [19,403ms] [Warning] [omni.fabric.plugin] Warning: attribute viewportHandle not found for bucket id 7
-
-2026-07-14T03:17:41Z [19,410ms] [Warning] [usdrt.hydra.fabric_scene_delegate.plugin] using high frequency span is disabled
-2026-07-14T03:17:41Z [19,410ms] [Warning] [usdrt.hydra.fabric_scene_delegate.plugin] using high frequency span is disabled
-2026-07-14T03:17:49Z [27,265ms] [Warning] [isaacsim.core.simulation_manager.impl.simulation_manager] CCD is not supported on GPU, ignoring request to enable it
-2026-07-14T03:17:54Z [32,934ms] [Warning] [isaaclab.assets.articulation.articulation] Not all actuators are configured! Total number of actuated joints not equal to number of joints available: 16 != 26.
-2026-07-14T03:17:54Z [32,995ms] [Warning] [carb] Client omni.hydratexture.plugin has acquired [carb::settings::ISettings v1.0] 100 times. Consider accessing this interface with carb::getCachedInterface() (Performance warning)
-2026-07-14T03:17:54Z [33,067ms] [Warning] [usdrt.hydra.fabric_scene_delegate.plugin] using high frequency span with attrs is disabled
-2026-07-14T03:17:54Z [33,082ms] [Warning] [usdrt.hydra.fabric_scene_delegate.plugin] using high frequency span with attrs is disabled
-2026-07-14T03:17:54Z [33,082ms] [Warning] [omni.fabric.plugin] getAttributeCount called on non-existent path /World/envs/env_0/robot/Link_Stand/visuals/Link_Stand/node_STL_BINARY_
-2026-07-14T03:17:54Z [33,082ms] [Warning] [omni.fabric.plugin] getTypes called on non-existent path /World/envs/env_0/robot/Link_Stand/visuals/Link_Stand/node_STL_BINARY_
-2026-07-14T03:17:58Z [36,263ms] [Warning] [omni.hydra] Parameter 'metallic' of shade node 'usd::rtx_scope0::/__Fabric_StageInfo/MaterialPool/mat_5f863249/OmniPBR::::OmniPBR::OmniPBR((19))' not available in the MDL representation.
-2026-07-14T03:17:58Z [36,263ms] [Warning] [omni.hydra] Parameter 'roughness' of shade node 'usd::rtx_scope0::/__Fabric_StageInfo/MaterialPool/mat_5f863249/OmniPBR::::OmniPBR::OmniPBR((19))' not available in the MDL representation.
-2026-07-14T03:17:58Z [36,281ms] [Warning] [omni.hydra] Parameter 'metallic' of shade node 'usd::rtx_scope0::/__Fabric_StageInfo/MaterialPool/mat_13cfc801/OmniPBR::::OmniPBR::OmniPBR((21))' not available in the MDL representation.
-2026-07-14T03:17:58Z [36,281ms] [Warning] [omni.hydra] Parameter 'roughness' of shade node 'usd::rtx_scope0::/__Fabric_StageInfo/MaterialPool/mat_13cfc801/OmniPBR::::OmniPBR::OmniPBR((21))' not available in the MDL representation.
-2026-07-14T03:18:00Z [38,619ms] [Warning] [rtx.postprocessing.plugin] DLSS increasing input dimensions: Render resolution of (371, 278) is below minimal input resolution of 300.
-[96m══════════════════════════════════════════════════════════════
-  RoboLab Experiment
-──────────────────────────────────────────────────────────────
-  Filter         : tasks: TianjiBananaInBowlTask
-  Environments   : TianjiBananaInBowlTaskTraceReplay
-  Num Tasks      : 1
-  Num Envs       : 1
-  Episodes       : 1 per task
-  Policy         : franka_eef_trace_tianji_ik
-  Instr. Type    : default
-  Output         : /workspace/robolab/output/20260714_camera_only_lens_smoke_env1
-══════════════════════════════════════════════════════════════[0m
-[INFO] Subtask progress checking OFF
-[INFO] Image observations recording OFF
-[INFO]: Parsing configuration from: <class 'robolab.core.environments.config.generate_task_env_cfg.<locals>.GeneratedTaskEnvCfg'>
-Setting seed: 0
-[INFO]: Base environment:
-	Environment device    : cuda:0
-	Environment seed      : 0
-	Physics step-size     : 0.008333333333333333
-	Rendering step-size   : 0.06666666666666667
-	Environment step-size : 0.06666666666666667
-[INFO]: Time taken for scene creation : 0.098570 seconds
-[INFO]: Scene manager:  <class InteractiveScene>
-	Number of environments: 1
-	Environment spacing   : 10.0
-	Source prim name      : /World/envs/env_0
-	Global prim paths     : []
-	Replicate physics     : True
-[INFO]: Starting the simulation. This may take a few seconds. Please wait...
-[INFO]: Time taken for simulation start : 11.792665 seconds
-[INFO] Command Manager:  <CommandManager> contains 0 active terms.
-+------------------------+
-|  Active Command Terms  |
-+--------+-------+-------+
-| Index  | Name  |  Type |
-+--------+-------+-------+
-+--------+-------+-------+
-
-[INFO] Event Manager:  <EventManager> contains 1 active terms.
-+-------------------------------+
-| Active Event Terms in Mode: 'reset' |
-+---------------+---------------+
-|     Index     | Name          |
-+---------------+---------------+
-|       0       | reset         |
-+---------------+---------------+
-
-[INFO] Recorder Manager:  <RecorderManager> contains 0 active terms.
-+---------------------+
-| Active Recorder Terms |
-+-----------+---------+
-|   Index   | Name    |
-+-----------+---------+
-+-----------+---------+
-
-[TianjiLegacyDLSBridge] original IsaacLab DLS output; joint_bridge_steps=60
-[TianjiLegacyGripperGuard] RDT2 single-master target; max_velocity=1.000000 rad/s; max_physics_step=0.008333 rad
-[INFO] Action Manager:  <ActionManager> contains 2 active terms.
-+----------------------------------+
-|  Active Action Terms (shape: 8)  |
-+-------+--------------+-----------+
-| Index | Name         | Dimension |
-+-------+--------------+-----------+
-|   0   | arm_action   |         7 |
-|   1   | finger_joint |         1 |
-+-------+--------------+-----------+
-
-[INFO] Observation Manager: <ObservationManager> contains 3 groups.
-+-----------------------------------------------------+
-|    Active Observation Terms in Group: 'image_obs'   |
-+-------+----------------------------+----------------+
-| Index | Name                       |     Shape      |
-+-------+----------------------------+----------------+
-|   0   | head_camera                | (720, 1280, 3) |
-|   1   | over_shoulder_left_camera  | (720, 1280, 3) |
-|   2   | over_shoulder_right_camera | (720, 1280, 3) |
-|   3   | wrist_cam                  | (720, 1280, 3) |
-+-------+----------------------------+----------------+
-+------------------------------------------------+
-| Active Observation Terms in Group: 'proprio_obs' |
-+-----------+------------------------+-----------+
-|   Index   | Name                   |   Shape   |
-+-----------+------------------------+-----------+
-|     0     | arm_joint_pos          |    (7,)   |
-|     1     | gripper_pos            |    (1,)   |
-|     2     | ee_pos                 |    (3,)   |
-|     3     | ee_quat                |    (4,)   |
-|     4     | eef_pos                |    (3,)   |
-|     5     | eef_quat               |    (4,)   |
-+-----------+------------------------+-----------+
-+--------------------------------------------------+
-| Active Observation Terms in Group: 'viewport_cam' |
-+----------+---------------+-----------------------+
-|  Index   | Name          |         Shape         |
-+----------+---------------+-----------------------+
-|    0     | main_cam      |     (480, 640, 3)     |
-+----------+---------------+-----------------------+
-
-[INFO] Termination Manager:  <TerminationManager> contains 2 active terms.
-+-----------------------------+
-|   Active Termination Terms  |
-+-------+----------+----------+
-| Index | Name     | Time Out |
-+-------+----------+----------+
-|   0   | time_out |   True   |
-|   1   | success  |  False   |
-+-------+----------+----------+
-
-[INFO] Reward Manager:  <RewardManager> contains 0 active terms.
-+-----------------------+
-|  Active Reward Terms  |
-+-------+------+--------+
-| Index | Name | Weight |
-+-------+------+--------+
-+-------+------+--------+
-
-[INFO] Curriculum Manager:  <CurriculumManager> contains 0 active terms.
-+----------------------+
-| Active Curriculum Terms |
-+-----------+----------+
-|   Index   | Name     |
-+-----------+----------+
-+-----------+----------+
-
-[INFO]: Completed setting up the environment...
-[96m┌──────────────────────────────────────────────────────────────┐
-│  Environment : TianjiBananaInBowlTaskTraceReplay             │
-├──────────────────────────────────────────────────────────────┤
-│  Instruction : Pick up the banana and place it in the bowl   │
-│  Instr. Type : default                                       │
-│  Seed        : 0                                             │
-│  Policy      : franka_eef_trace_tianji_ik                    │
-│  Scene       : TianjiBananaInBowlTaskSceneEnvCfg             │
-│  Attributes  : semantics, simple                             │
-└──────────────────────────────────────────────────────────────┘[0m
-[TianjiCamera] runtime-only lens unit fix: /World/envs/env_0/robot/Link7_L/TCP_Link_L/TianjiCamera_2 {'focalLength': 16.73482544720173, 'horizontalAperture': 28.79999950528145, 'verticalAperture': 21.59999869763851, 'horizontalApertureOffset': 0.01396177594870096, 'verticalApertureOffset': 0.043047682993346825}
-[TianjiCamera] runtime-only lens unit fix: /World/envs/env_0/robot/Link7_R/TCP_Link_R/TianjiCamera_1 {'focalLength': 16.806799918413162, 'horizontalAperture': 28.79999950528145, 'verticalAperture': 21.59999869763851, 'horizontalApertureOffset': 0.036999252188252285, 'verticalApertureOffset': -0.3173851000610739}
-[TianjiCamera] runtime-only lens unit fix: /World/envs/env_0/robot/Link_Base/TianjiCamera_3 {'focalLength': 12.995587661862373, 'horizontalAperture': 28.00000086426735, 'verticalAperture': 21.000001579523087, 'horizontalApertureOffset': 0.12093607074348256, 'verticalApertureOffset': 0.2946893800981343}
-[TianjiTraceReplayClient] loaded 158 samples from /workspace/franka_traces/franka_eef_trace_batch10_latest.npz; gripper_source=trace.action[-1]>0.5 (0=open,1=close); pos_offset=[0.0, 0.0, 0.0]; frame_rot_wxyz=[1.0, 0.0, 0.0, 0.0]; ik_frame=Link7+pos_offset; ik_quat=policy_eef*inverse(EEF_OFFSET_ROT); align_start=False; rotate_positions=False; ik_root_pos=[0.0, 0.0, -0.6970000267028809]; start_hold_steps=60; diag_path=/workspace/tianji_replay_logs/replay.npz
-[96m[RoboLab] Running TianjiBananaInBowlTaskTraceReplay_0: 'Pick up the banana and place it in the bowl' (run 0, 1 envs)[0m
-[TianjiLegacyDLSReplay] episode capped at 218 steps (14.500000s)
-  0%|          | 0/218 [00:00<?, ?it/s][TianjiTraceReplayClient] env 0 transform: pos_offset=[0.0, 0.0, 0.0]; frame_rot_wxyz=[1.0, 0.0, 0.0, 0.0]; rotate_positions=False
-[TianjiLegacyDLSBridge] starting smoothstep bridge from the user default joints to the authored-TCP-aligned IK seed
-  0%|          | 1/218 [00:00<02:48,  1.29it/s]  1%|          | 2/218 [00:01<02:22,  1.51it/s]  1%|▏         | 3/218 [00:01<01:57,  1.84it/s]  2%|▏         | 4/218 [00:02<01:42,  2.09it/s]  2%|▏         | 5/218 [00:02<01:36,  2.21it/s]  3%|▎         | 6/218 [00:02<01:32,  2.30it/s]  3%|▎         | 7/218 [00:03<01:30,  2.34it/s]  4%|▎         | 8/218 [00:03<01:28,  2.36it/s]  4%|▍         | 9/218 [00:04<01:27,  2.39it/s]  5%|▍         | 10/218 [00:04<01:26,  2.40it/s]  5%|▌         | 11/218 [00:05<01:25,  2.42it/s]  6%|▌         | 12/218 [00:05<01:25,  2.40it/s]  6%|▌         | 13/218 [00:05<01:24,  2.42it/s]  6%|▋         | 14/218 [00:06<01:24,  2.41it/s]  7%|▋         | 15/218 [00:06<01:23,  2.43it/s]  7%|▋         | 16/218 [00:07<01:23,  2.42it/s]  8%|▊         | 17/218 [00:07<01:22,  2.44it/s]  8%|▊         | 18/218 [00:07<01:22,  2.42it/s]  9%|▊         | 19/218 [00:08<01:21,  2.43it/s]  9%|▉         | 20/218 [00:08<01:21,  2.42it/s] 10%|▉         | 21/218 [00:09<01:21,  2.42it/s] 10%|█         | 22/218 [00:09<01:20,  2.45it/s] 11%|█         | 23/218 [00:09<01:18,  2.49it/s] 11%|█         | 24/218 [00:10<01:16,  2.53it/s] 11%|█▏        | 25/218 [00:10<01:17,  2.48it/s] 12%|█▏        | 26/218 [00:11<01:17,  2.48it/s] 12%|█▏        | 27/218 [00:11<01:18,  2.44it/s] 13%|█▎        | 28/218 [00:11<01:18,  2.42it/s] 13%|█▎        | 29/218 [00:12<01:18,  2.42it/s] 14%|█▍        | 30/218 [00:12<01:17,  2.43it/s] 14%|█▍        | 31/218 [00:13<01:16,  2.43it/s] 15%|█▍        | 32/218 [00:13<01:16,  2.43it/s] 15%|█▌        | 33/218 [00:14<01:15,  2.44it/s] 16%|█▌        | 34/218 [00:14<01:15,  2.43it/s] 16%|█▌        | 35/218 [00:14<01:13,  2.48it/s] 17%|█▋        | 36/218 [00:15<01:12,  2.50it/s] 17%|█▋        | 37/218 [00:15<01:12,  2.48it/s] 17%|█▋        | 38/218 [00:16<01:13,  2.45it/s] 18%|█▊        | 39/218 [00:16<01:12,  2.45it/s] 18%|█▊        | 40/218 [00:16<01:11,  2.48it/s] 19%|█▉        | 41/218 [00:17<01:11,  2.47it/s] 19%|█▉        | 42/218 [00:17<01:11,  2.46it/s] 20%|█▉        | 43/218 [00:18<01:11,  2.46it/s] 20%|██        | 44/218 [00:18<01:11,  2.42it/s] 21%|██        | 45/218 [00:18<01:10,  2.46it/s] 21%|██        | 46/218 [00:19<01:08,  2.50it/s] 22%|██▏       | 47/218 [00:19<01:08,  2.49it/s] 22%|██▏       | 48/218 [00:20<01:09,  2.46it/s] 22%|██▏       | 49/218 [00:20<01:08,  2.45it/s] 23%|██▎       | 50/218 [00:20<01:08,  2.45it/s] 23%|██▎       | 51/218 [00:21<01:08,  2.44it/s] 24%|██▍       | 52/218 [00:21<01:07,  2.45it/s] 24%|██▍       | 53/218 [00:22<01:07,  2.45it/s] 25%|██▍       | 54/218 [00:22<01:07,  2.43it/s] 25%|██▌       | 55/218 [00:22<01:06,  2.43it/s] 26%|██▌       | 56/218 [00:23<01:07,  2.41it/s] 26%|██▌       | 57/218 [00:23<01:06,  2.41it/s] 27%|██▋       | 58/218 [00:24<01:06,  2.40it/s] 27%|██▋       | 59/218 [00:24<01:05,  2.42it/s] 28%|██▊       | 60/218 [00:25<01:03,  2.48it/s][TianjiLegacyDLSBridge] joint bridge complete; starting the corrected-frame DLS trace
- 28%|██▊       | 61/218 [00:25<01:08,  2.28it/s] 28%|██▊       | 62/218 [00:25<01:08,  2.27it/s] 29%|██▉       | 63/218 [00:26<01:09,  2.25it/s] 29%|██▉       | 64/218 [00:26<01:08,  2.24it/s] 30%|██▉       | 65/218 [00:27<01:07,  2.27it/s] 30%|███       | 66/218 [00:27<01:06,  2.27it/s] 31%|███       | 67/218 [00:28<01:06,  2.27it/s] 31%|███       | 68/218 [00:28<01:04,  2.31it/s] 32%|███▏      | 69/218 [00:29<01:03,  2.33it/s] 32%|███▏      | 70/218 [00:29<01:01,  2.40it/s] 33%|███▎      | 71/218 [00:29<01:00,  2.44it/s] 33%|███▎      | 72/218 [00:30<01:00,  2.43it/s] 33%|███▎      | 73/218 [00:30<01:00,  2.40it/s] 34%|███▍      | 74/218 [00:31<01:00,  2.37it/s] 34%|███▍      | 75/218 [00:31<00:59,  2.39it/s] 35%|███▍      | 76/218 [00:31<00:59,  2.37it/s] 35%|███▌      | 77/218 [00:32<00:59,  2.36it/s] 36%|███▌      | 78/218 [00:32<00:59,  2.37it/s] 36%|███▌      | 79/218 [00:33<00:58,  2.38it/s] 37%|███▋      | 80/218 [00:33<00:57,  2.40it/s] 37%|███▋      | 81/218 [00:33<00:55,  2.45it/s] 38%|███▊      | 82/218 [00:34<00:56,  2.41it/s] 38%|███▊      | 83/218 [00:34<00:56,  2.37it/s] 39%|███▊      | 84/218 [00:35<00:56,  2.37it/s] 39%|███▉      | 85/218 [00:35<00:56,  2.34it/s] 39%|███▉      | 86/218 [00:36<00:56,  2.34it/s] 40%|███▉      | 87/218 [00:36<00:56,  2.32it/s] 40%|████      | 88/218 [00:36<00:55,  2.34it/s] 41%|████      | 89/218 [00:37<00:55,  2.31it/s] 41%|████▏     | 90/218 [00:37<00:55,  2.30it/s] 42%|████▏     | 91/218 [00:38<00:54,  2.33it/s] 42%|████▏     | 92/218 [00:38<00:54,  2.33it/s] 43%|████▎     | 93/218 [00:39<00:53,  2.35it/s] 43%|████▎     | 94/218 [00:39<00:51,  2.40it/s] 44%|████▎     | 95/218 [00:39<00:51,  2.39it/s] 44%|████▍     | 96/218 [00:40<00:51,  2.38it/s] 44%|████▍     | 97/218 [00:40<00:50,  2.38it/s] 45%|████▍     | 98/218 [00:41<00:50,  2.37it/s] 45%|████▌     | 99/218 [00:41<00:50,  2.36it/s] 46%|████▌     | 100/218 [00:42<00:50,  2.32it/s] 46%|████▋     | 101/218 [00:42<00:50,  2.32it/s] 47%|████▋     | 102/218 [00:42<00:50,  2.31it/s] 47%|████▋     | 103/218 [00:43<00:49,  2.34it/s] 48%|████▊     | 104/218 [00:43<00:48,  2.35it/s] 48%|████▊     | 105/218 [00:44<00:47,  2.40it/s] 49%|████▊     | 106/218 [00:44<00:46,  2.42it/s] 49%|████▉     | 107/218 [00:45<00:46,  2.41it/s] 50%|████▉     | 108/218 [00:45<00:46,  2.39it/s] 50%|█████     | 109/218 [00:45<00:45,  2.39it/s] 50%|█████     | 110/218 [00:46<00:45,  2.37it/s] 51%|█████     | 111/218 [00:46<00:44,  2.39it/s] 51%|█████▏    | 112/218 [00:47<00:44,  2.37it/s] 52%|█████▏    | 113/218 [00:47<00:44,  2.37it/s] 52%|█████▏    | 114/218 [00:47<00:43,  2.37it/s] 53%|█████▎    | 115/218 [00:48<00:43,  2.38it/s] 53%|█████▎    | 116/218 [00:48<00:43,  2.36it/s] 54%|█████▎    | 117/218 [00:49<00:42,  2.36it/s] 54%|█████▍    | 118/218 [00:49<00:41,  2.42it/s] 55%|█████▍    | 119/218 [00:50<00:40,  2.44it/s] 55%|█████▌    | 120/218 [00:50<00:40,  2.42it/s] 56%|█████▌    | 121/218 [00:50<00:40,  2.41it/s] 56%|█████▌    | 122/218 [00:51<00:40,  2.40it/s] 56%|█████▋    | 123/218 [00:51<00:39,  2.40it/s] 57%|█████▋    | 124/218 [00:52<00:39,  2.40it/s] 57%|█████▋    | 125/218 [00:52<00:39,  2.38it/s] 58%|█████▊    | 126/218 [00:52<00:38,  2.38it/s] 58%|█████▊    | 127/218 [00:53<00:38,  2.36it/s] 59%|█████▊    | 128/218 [00:53<00:37,  2.37it/s] 59%|█████▉    | 129/218 [00:54<00:37,  2.36it/s] 60%|█████▉    | 130/218 [00:54<00:37,  2.37it/s] 60%|██████    | 131/218 [00:55<00:36,  2.36it/s] 61%|██████    | 132/218 [00:55<00:36,  2.34it/s] 61%|██████    | 133/218 [00:55<00:36,  2.36it/s] 61%|██████▏   | 134/218 [00:56<00:35,  2.35it/s] 62%|██████▏   | 135/218 [00:56<00:35,  2.36it/s] 62%|██████▏   | 136/218 [00:57<00:34,  2.39it/s] 63%|██████▎   | 137/218 [00:57<00:33,  2.43it/s] 63%|██████▎   | 138/218 [00:58<00:32,  2.43it/s] 64%|██████▍   | 139/218 [00:58<00:32,  2.41it/s] 64%|██████▍   | 140/218 [00:58<00:33,  2.36it/s] 65%|██████▍   | 141/218 [00:59<00:32,  2.35it/s] 65%|██████▌   | 142/218 [00:59<00:32,  2.36it/s] 66%|██████▌   | 143/218 [01:00<00:32,  2.34it/s] 66%|██████▌   | 144/218 [01:00<00:31,  2.32it/s] 67%|██████▋   | 145/218 [01:01<00:31,  2.30it/s] 67%|██████▋   | 146/218 [01:01<00:31,  2.32it/s] 67%|██████▋   | 147/218 [01:01<00:30,  2.32it/s] 68%|██████▊   | 148/218 [01:02<00:29,  2.35it/s] 68%|██████▊   | 149/218 [01:02<00:28,  2.41it/s] 69%|██████▉   | 150/218 [01:03<00:27,  2.44it/s] 69%|██████▉   | 151/218 [01:03<00:27,  2.41it/s] 70%|██████▉   | 152/218 [01:03<00:27,  2.40it/s] 70%|███████   | 153/218 [01:04<00:27,  2.36it/s] 71%|███████   | 154/218 [01:04<00:27,  2.35it/s] 71%|███████   | 155/218 [01:05<00:26,  2.36it/s] 72%|███████▏  | 156/218 [01:05<00:27,  2.27it/s] 72%|███████▏  | 157/218 [01:06<00:29,  2.08it/s] 72%|███████▏  | 158/218 [01:06<00:30,  1.97it/s] 73%|███████▎  | 159/218 [01:07<00:31,  1.89it/s] 73%|███████▎  | 160/218 [01:07<00:30,  1.93it/s] 74%|███████▍  | 161/218 [01:08<00:30,  1.86it/s] 74%|███████▍  | 162/218 [01:09<00:31,  1.79it/s] 75%|███████▍  | 163/218 [01:09<00:31,  1.76it/s] 75%|███████▌  | 164/218 [01:10<00:31,  1.72it/s] 76%|███████▌  | 165/218 [01:10<00:31,  1.71it/s] 76%|███████▌  | 166/218 [01:11<00:30,  1.70it/s] 77%|███████▋  | 167/218 [01:12<00:30,  1.68it/s] 77%|███████▋  | 168/218 [01:12<00:29,  1.67it/s] 78%|███████▊  | 169/218 [01:13<00:29,  1.66it/s] 78%|███████▊  | 170/218 [01:13<00:29,  1.65it/s] 78%|███████▊  | 171/218 [01:14<00:28,  1.64it/s] 79%|███████▉  | 172/218 [01:15<00:27,  1.64it/s] 79%|███████▉  | 173/218 [01:15<00:26,  1.68it/s] 80%|███████▉  | 174/218 [01:16<00:25,  1.76it/s] 80%|████████  | 175/218 [01:16<00:24,  1.73it/s] 81%|████████  | 176/218 [01:17<00:24,  1.71it/s] 81%|████████  | 177/218 [01:18<00:23,  1.75it/s] 82%|████████▏ | 178/218 [01:18<00:23,  1.73it/s] 82%|████████▏ | 179/218 [01:19<00:22,  1.71it/s] 83%|████████▎ | 180/218 [01:19<00:22,  1.71it/s] 83%|████████▎ | 181/218 [01:20<00:21,  1.70it/s] 83%|████████▎ | 182/218 [01:20<00:20,  1.77it/s] 84%|████████▍ | 183/218 [01:21<00:19,  1.82it/s] 84%|████████▍ | 184/218 [01:22<00:19,  1.76it/s] 85%|████████▍ | 185/218 [01:22<00:19,  1.73it/s] 85%|████████▌ | 186/218 [01:23<00:18,  1.71it/s] 86%|████████▌ | 187/218 [01:23<00:18,  1.70it/s] 86%|████████▌ | 188/218 [01:24<00:17,  1.69it/s] 87%|████████▋ | 189/218 [01:25<00:17,  1.69it/s] 87%|████████▋ | 190/218 [01:25<00:16,  1.74it/s] 88%|████████▊ | 191/218 [01:26<00:14,  1.81it/s] 88%|████████▊ | 192/218 [01:26<00:14,  1.76it/s] 89%|████████▊ | 193/218 [01:27<00:14,  1.74it/s] 89%|████████▉ | 194/218 [01:27<00:13,  1.72it/s] 89%|████████▉ | 195/218 [01:28<00:13,  1.71it/s] 90%|████████▉ | 196/218 [01:29<00:13,  1.69it/s] 90%|█████████ | 197/218 [01:29<00:12,  1.69it/s] 91%|█████████ | 198/218 [01:30<00:11,  1.75it/s] 91%|█████████▏| 199/218 [01:30<00:10,  1.80it/s] 92%|█████████▏| 200/218 [01:31<00:10,  1.76it/s] 92%|█████████▏| 201/218 [01:31<00:09,  1.71it/s] 93%|█████████▎| 202/218 [01:32<00:09,  1.70it/s] 93%|█████████▎| 203/218 [01:33<00:08,  1.69it/s] 94%|█████████▎| 204/218 [01:33<00:08,  1.75it/s] 94%|█████████▍| 205/218 [01:34<00:07,  1.81it/s] 94%|█████████▍| 206/218 [01:34<00:06,  1.77it/s] 95%|█████████▍| 207/218 [01:35<00:06,  1.75it/s] 95%|█████████▌| 208/218 [01:35<00:05,  1.73it/s] 96%|█████████▌| 209/218 [01:36<00:05,  1.71it/s] 96%|█████████▋| 210/218 [01:37<00:04,  1.70it/s] 97%|█████████▋| 211/218 [01:37<00:04,  1.70it/s] 97%|█████████▋| 212/218 [01:38<00:03,  1.74it/s] 98%|█████████▊| 213/218 [01:38<00:02,  1.79it/s] 98%|█████████▊| 214/218 [01:39<00:02,  1.74it/s] 99%|█████████▊| 215/218 [01:39<00:01,  1.72it/s] 99%|█████████▉| 216/218 [01:40<00:01,  1.71it/s]100%|█████████▉| 217/218 [01:41<00:00,  1.70it/s]100%|█████████▉| 217/218 [01:41<00:00,  2.13it/s]
-[TianjiTraceReplayClient] wrote 218 replay diagnostics to /workspace/tianji_replay_logs/replay.npz
-2026-07-14T03:18:00Z [39,030ms] [Warning] [omni.hydra] Parameter 'metallic' of shade node 'usd::rtx_scope0::/__Fabric_StageInfo/MaterialPool/mat_5f863249/OmniPBR::::OmniPBR::OmniPBR((19))' not available in the MDL representation.
-2026-07-14T03:18:00Z [39,030ms] [Warning] [omni.hydra] Parameter 'roughness' of shade node 'usd::rtx_scope0::/__Fabric_StageInfo/MaterialPool/mat_5f863249/OmniPBR::::OmniPBR::OmniPBR((19))' not available in the MDL representation.
-2026-07-14T03:18:00Z [39,031ms] [Warning] [omni.hydra] Parameter 'metallic' of shade node 'usd::rtx_scope0::/__Fabric_StageInfo/MaterialPool/mat_13cfc801/OmniPBR::::OmniPBR::OmniPBR((21))' not available in the MDL representation.
-2026-07-14T03:18:00Z [39,031ms] [Warning] [omni.hydra] Parameter 'roughness' of shade node 'usd::rtx_scope0::/__Fabric_StageInfo/MaterialPool/mat_13cfc801/OmniPBR::::OmniPBR::OmniPBR((21))' not available in the MDL representation.
-2026-07-14T03:18:09Z [47,186ms] [Warning] [carb] Client gpu.foundation.plugin has acquired [gpu::unstable::IMemoryBudgetManagerFactory v0.1] 100 times. Consider accessing this interface with carb::getCachedInterface() (Performance warning)

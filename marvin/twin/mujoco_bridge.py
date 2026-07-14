@@ -1,0 +1,222 @@
+"""MuJoCo backend for the digital twin (alternative to Isaac Sim).
+
+Builds an MjModel straight from the real control stack's combined URDF
+(tianji_base/grippers/marvin_with_grippers.urdf) — so unlike the Isaac USD,
+the sim grippers are the actual JODELL RAG100-050 linkages. The URDF needs
+three fixups MuJoCo's parser doesn't do:
+
+  * package:// mesh paths (one package name contains spaces) -> absolute paths
+  * <mimic> joints (ignored by MuJoCo) -> equality joint couplings
+    follower = offset + multiplier * driver  (all 14 RAG followers are linear)
+  * no actuators/damping in a SolidWorks export -> position servos + joint
+    damping/armature added programmatically via MjSpec
+
+Self-collision is disabled (contype=1/conaffinity=0 on every robot geom:
+robot-robot pairs never collide, robot vs default-flagged objects still do),
+matching the PhysX articulation behavior of the Isaac backend — at the zero
+pose the convexified link hulls interpenetrate and would pin the joints.
+
+Joint mapping is the same identity as isaac_bridge: SDK arm A/B joints 0..6
+(degrees) <-> Joint1..7_L/R (radians).
+"""
+
+import logging
+import os
+import time
+import xml.etree.ElementTree as ET
+
+import numpy as np
+
+log = logging.getLogger("marvin.twin")
+
+# Default model = the git-tracked snapshot in this repo (refresh deliberately
+# with scripts/sync_urdf_snapshot.py); fall back to the live tianji_base copy
+# only if the snapshot is missing. --urdf overrides either.
+_REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+SNAPSHOT_URDF = os.path.join(_REPO_ROOT, "assets", "marvin_urdf", "marvin_with_grippers.urdf")
+LIVE_URDF = "/home/jason/tianji_base/grippers/marvin_with_grippers.urdf"
+DEFAULT_URDF = SNAPSHOT_URDF if os.path.exists(SNAPSHOT_URDF) else LIVE_URDF
+ARM_JOINTS = [[f"Joint{i}_L" for i in range(1, 8)], [f"Joint{i}_R" for i in range(1, 8)]]
+GRIP_DRIVERS = ["gripL_finger_joint", "gripR_finger_joint"]
+GRIPPER_CLOSED_RAD = 0.767   # RAG100-050 pads touching (same as viewer3d.py)
+
+ARM_KP, ARM_KV, ARM_FORCE = 4000.0, 400.0, 500.0
+GRIP_KP, GRIP_KV, GRIP_FORCE = 200.0, 10.0, 200.0
+TIMESTEP = 0.002             # 500 Hz physics
+
+
+def _resolve_mesh(pkg_path, urdf_dir):
+    """Resolve package://<pkg>/<rest> against the tianji_base layout: the
+    Marvin package dir sits at the repo root, rag100_050 next to the URDF."""
+    rel = pkg_path[len("package://"):]
+    for base in (os.path.dirname(urdf_dir), urdf_dir):
+        cand = os.path.join(base, rel)
+        if os.path.exists(cand):
+            return cand
+    raise FileNotFoundError(f"mesh not found for {pkg_path!r} "
+                            f"(searched under {os.path.dirname(urdf_dir)} and {urdf_dir})")
+
+
+def build_marvin_model(urdf_path=DEFAULT_URDF, self_collision=False, scene="none"):
+    """URDF -> compiled MjModel with actuators + mimic couplings.
+
+    scene: "none" (robot only) or a name from marvin.scenes (e.g. "pickplace"
+    adds a table + cubes; the pedestal's convex hull is taken out of contact
+    so objects resting inside its bounding volume aren't ejected).
+
+    Returns (model, act_ids) where act_ids = {joint_name: actuator index} for
+    the 14 arm joints and 2 gripper drivers.
+    """
+    import mujoco
+
+    urdf_path = os.path.abspath(urdf_path)
+    urdf_dir = os.path.dirname(urdf_path)
+    tree = ET.parse(urdf_path)
+    root = tree.getroot()
+
+    for mesh in root.iter("mesh"):
+        fn = mesh.get("filename")
+        if fn and fn.startswith("package://"):
+            mesh.set("filename", _resolve_mesh(fn, urdf_dir))
+
+    mimics = []   # (follower, driver, multiplier, offset)
+    for joint in root.iter("joint"):
+        m = joint.find("mimic")
+        if m is not None:
+            mimics.append((joint.get("name"), m.get("joint"),
+                           float(m.get("multiplier", 1.0)), float(m.get("offset", 0.0))))
+
+    spec = mujoco.MjSpec.from_string(ET.tostring(root, encoding="unicode"))
+
+    arm_names = set(ARM_JOINTS[0]) | set(ARM_JOINTS[1])
+    follower_names = {f for f, *_ in mimics}
+    for j in spec.joints:
+        if j.name in arm_names:
+            damping, armature = 20.0, 0.5
+        elif j.name in GRIP_DRIVERS or j.name in follower_names:
+            damping, armature = 0.2, 0.01
+        else:
+            continue
+        j.damping = np.array([[damping], [0.0], [0.0]])   # per-DOF in mujoco>=3.10
+        j.armature = armature
+
+    servos = [(n, ARM_KP, ARM_KV, ARM_FORCE) for n in ARM_JOINTS[0] + ARM_JOINTS[1]]
+    servos += [(n, GRIP_KP, GRIP_KV, GRIP_FORCE) for n in GRIP_DRIVERS]
+    for name, kp, kv, frc in servos:
+        a = spec.add_actuator()
+        a.name = "act_" + name
+        a.target = name
+        a.trntype = mujoco.mjtTrn.mjTRN_JOINT
+        a.gaintype = mujoco.mjtGain.mjGAIN_FIXED
+        a.gainprm[0] = kp
+        a.biastype = mujoco.mjtBias.mjBIAS_AFFINE
+        a.biasprm[0], a.biasprm[1], a.biasprm[2] = 0.0, -kp, -kv
+        a.forcerange = [-frc, frc]
+
+    for follower, driver, mult, off in mimics:
+        e = spec.add_equality()
+        e.type = mujoco.mjtEq.mjEQ_JOINT
+        e.name1, e.name2 = follower, driver
+        e.data[0], e.data[1] = off, mult
+
+    if not self_collision:
+        for g in spec.geoms:
+            g.contype, g.conaffinity = 1, 0
+
+    if scene != "none":
+        from .. import scenes
+        # pedestal/stand hull (worldbody geoms) out of contact entirely: its
+        # convex hull spans the tabletop volume and would eject scene objects
+        for g in spec.worldbody.geoms:
+            g.contype, g.conaffinity = 0, 0
+        if scene == "pickplace":
+            scenes.add_pickplace_mujoco(spec)   # scene geoms keep default 1/1
+        else:
+            raise ValueError(f"unknown scene {scene!r} (choose from {scenes.SCENES})")
+
+    spec.option.timestep = TIMESTEP
+    spec.option.integrator = mujoco.mjtIntegrator.mjINT_IMPLICITFAST
+    # elliptic cones + impratio + noslip: without these, a grasped object
+    # creeps tangentially out of the pads during transport (soft-contact drift)
+    spec.option.cone = mujoco.mjtCone.mjCONE_ELLIPTIC
+    spec.option.impratio = 10.0
+    spec.option.noslip_iterations = 3
+    spec.visual.global_.offwidth, spec.visual.global_.offheight = 1280, 960
+
+    model = spec.compile()
+    act_ids = {model.actuator(i).name[len("act_"):]: i for i in range(model.nu)}
+    src = "snapshot" if urdf_path == SNAPSHOT_URDF else "live"
+    log.info("MuJoCo model from %s (%s): nq=%d nu=%d neq=%d (%d mimic couplings)",
+             urdf_path, src, model.nq, model.nu, model.neq, len(mimics))
+    return model, act_ids
+
+
+def run_twin_sim_mujoco(model, act_ids, adapter, gui=False, duration=0.0, stop_event=None):
+    """Real-time-paced MuJoCo loop consuming the adapter mailbox. Blocks.
+
+    Mirrors isaac_bridge.run_twin_sim: consume targets/grips -> set position
+    servo ctrl -> mj_step -> publish joint state. Velocities come straight
+    from qvel (no finite-differencing needed here).
+    """
+    import mujoco
+
+    data = mujoco.MjData(model)
+    qadr = {model.joint(i).name: int(model.joint(i).qposadr[0]) for i in range(model.njnt)}
+    vadr = {model.joint(i).name: int(model.joint(i).dofadr[0]) for i in range(model.njnt)}
+    arm_q = [[qadr[n] for n in ARM_JOINTS[i]] for i in (0, 1)]
+    arm_v = [[vadr[n] for n in ARM_JOINTS[i]] for i in (0, 1)]
+    arm_act = [[act_ids[n] for n in ARM_JOINTS[i]] for i in (0, 1)]
+    grip_act = [act_ids[n] for n in GRIP_DRIVERS]
+    last_grip = [None, None]
+
+    def read_state():
+        pos_deg = np.degrees([[data.qpos[j] for j in arm_q[i]] for i in (0, 1)])
+        vel_deg = np.degrees([[data.qvel[j] for j in arm_v[i]] for i in (0, 1)])
+        return pos_deg, vel_deg
+
+    mujoco.mj_forward(model, data)
+    adapter.publish_state(*read_state())
+
+    viewer = None
+    if gui:
+        import mujoco.viewer
+        viewer = mujoco.viewer.launch_passive(model, data)
+
+    dt = model.opt.timestep
+    render_every = max(1, int(round(1.0 / 60.0 / dt)))
+    log.info("MuJoCo sim loop running at %.0f Hz (real-time paced)%s",
+             1.0 / dt, " with viewer" if gui else "")
+    t0 = time.monotonic()
+    next_t = t0
+    steps = 0
+    behind_warned = False
+    try:
+        while stop_event is None or not stop_event.is_set():
+            if duration and time.monotonic() - t0 > duration:
+                break
+            if viewer is not None and not viewer.is_running():
+                break
+            targets, grips = adapter.consume()
+            for i in (0, 1):
+                if targets[i] is not None:
+                    data.ctrl[arm_act[i]] = np.radians(targets[i])
+                if grips[i] != last_grip[i]:
+                    data.ctrl[grip_act[i]] = GRIPPER_CLOSED_RAD * (1.0 - grips[i])
+                    last_grip[i] = grips[i]
+            mujoco.mj_step(model, data)
+            adapter.publish_state(*read_state())
+            if viewer is not None and steps % render_every == 0:
+                viewer.sync()
+            steps += 1
+            next_t += dt
+            delay = next_t - time.monotonic()
+            if delay > 0:
+                time.sleep(delay)
+            elif delay < -0.5 and not behind_warned:
+                log.warning("sim is %.2f s behind real time — twin timing degraded", -delay)
+                behind_warned = True
+                next_t = time.monotonic()
+    finally:
+        if viewer is not None:
+            viewer.close()
+    log.info("MuJoCo sim loop finished (%d steps, %.1f s)", steps, time.monotonic() - t0)

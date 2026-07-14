@@ -1,8 +1,0 @@
-{
-  "source": "/srv/robotics/shared/tianji/仿真用/Marvin_M6_Robotiq_RDT2.usd",
-  "source_sha256": "11ebd74d0268feeecf5be1344b35dd9a24d936fdd74a6a3d1dd209866c29632b",
-  "output": "/srv/robotics/shared/tianji/仿真用/runs/20260714_rdt2_single_master_smoke_env1/runner_compatible.usd",
-  "output_sha256": "816212cee758e1ded7def5b47e89fbef74562c7dbc67286782e59c9a4332cdca",
-  "topology_mode": "already_flat_with_donor_tcp_and_cameras",
-  "validation_ok": true
-}

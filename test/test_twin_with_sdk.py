@@ -16,7 +16,7 @@ import os
 import sys
 import time
 
-SDK_ROOT = "/home/jason/shared/tianji/TJ_FX_ROBOT_CONTRL_SDK-master"
+SDK_ROOT = os.environ.get("TIANJI_SDK_ROOT", "/home/jason/tianji_base")
 sys.path.insert(0, SDK_ROOT)
 sys.path.insert(0, os.path.join(SDK_ROOT, "SDK_PYTHON"))
 

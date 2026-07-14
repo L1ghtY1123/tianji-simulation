@@ -1,9 +1,0 @@
-  - fatal runner marker 'python_traceback' found 1 time(s)
-  - fatal runner marker 'torch_linalg' found 1 time(s)
-  - env 0: missing task log: /home/xuan/Projects/RoboLab/output/20260714_rdt2_preserve_physics_smoke_env1/TianjiBananaInBowlTaskTraceReplay/log_0_env0.json
-  - env 0: replay.npz/raw_step.npy: shape=(199,), expected first dimension 218
-  - env 0: replay.npz/trace_idx.npy: shape=(199,), expected first dimension 218
-  - env 0: replay.npz/action.npy: shape=(199, 8), expected first dimension 218
-  - env 0: replay.npz/actual_arm_joint_pos.npy: shape=(199, 7), expected first dimension 218
-  - episode result file is missing: /home/xuan/Projects/RoboLab/output/20260714_rdt2_preserve_physics_smoke_env1/episode_results.jsonl
-completion validation: FAIL (1 envs, expected 218 steps)

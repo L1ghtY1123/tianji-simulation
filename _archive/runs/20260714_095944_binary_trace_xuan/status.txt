@@ -1,6 +1,0 @@
-finished_at=2026-07-14T10:02:36+08:00
-runner_exit_code=0
-copy_exit_code=0
-final_exit_code=0
-raw_video_count=10
-shared_video_dir=/home/xuan/shared/tianji/仿真用/robolab_videos/20260714_095944_binary_trace_xuan

@@ -66,7 +66,12 @@ class VirtualMarvinController:
         self._client_addr = None      # learned from first received packet
         self._sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         self._sock.setblocking(False)
-        self._sock.bind((bind_ip, P.UDP_CTRL_PORT))
+        try:
+            self._sock.bind((bind_ip, P.UDP_CTRL_PORT))
+        except OSError as e:
+            raise SystemExit(
+                f"cannot bind UDP :{P.UDP_CTRL_PORT} ({e}) — another twin is "
+                "already running? Find it with: pgrep -af run_digital_twin") from e
         self._stop = threading.Event()
         self._thread = None
 

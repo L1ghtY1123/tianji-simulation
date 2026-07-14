@@ -1,0 +1,1073 @@
+<?xml version='1.0' encoding='utf-8'?>
+<robot name="Marvin M6-S-CCS-696-V4.0_Base_and_Stand_Asm urdf">
+  <link name="Link_Base">
+    <inertial>
+      <origin xyz="0 1.33E-06 0.1597" rpy="0 0 0" />
+      <mass value="74.515" />
+      <inertia ixx="8.67491803" ixy="0.07182226" ixz="0" iyy="8.67495749" iyz="0.00008096" izz="4.32871357" />
+    </inertial>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="package://Marvin M6-S-CCS-696-V4.0_Base_and_Stand_Asm urdf/meshes/Link_Base.STL" />
+      </geometry>
+      <material name="">
+        <color rgba="0 1 0 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="package://Marvin M6-S-CCS-696-V4.0_Base_and_Stand_Asm urdf/meshes/Link_Base.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <link name="Link_Stand">
+    <inertial>
+      <origin xyz="1.321E-05 -4.225E-05 0.06485" rpy="0 0 0" />
+      <mass value="3.52" />
+      <inertia ixx="0.01763033" ixy="-0.00000075" ixz="0.00000045" iyy="0.02001856" iyz="7.41E-06" izz="0.01060882" />
+    </inertial>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="package://Marvin M6-S-CCS-696-V4.0_Base_and_Stand_Asm urdf/meshes/Link_Stand.STL" />
+      </geometry>
+      <material name="">
+        <color rgba="0 0 1 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="package://Marvin M6-S-CCS-696-V4.0_Base_and_Stand_Asm urdf/meshes/Link_Stand.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <joint name="Joint_Stand" type="fixed">
+    <origin xyz="0 0 0.981" rpy="0 0 0" />
+    <parent link="Link_Base" />
+    <child link="Link_Stand" />
+    <axis xyz="0 0 0" />
+  </joint>
+  <link name="Base_L">
+    <inertial>
+      <origin xyz="0.00032267 4.798E-05 0.04066353" rpy="0 0 0" />
+      <mass value="1.1962" />
+      <inertia ixx="0.00107329" ixy="-1.68E-06" ixz="-1.05E-05" iyy="0.00107003" iyz="-3.43E-06" izz="0.00127315" />
+    </inertial>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="package://Marvin M6-S-CCS-696-V4.0_Base_and_Stand_Asm urdf/meshes/Base_L.STL" />
+      </geometry>
+      <material name="">
+        <color rgba="1 0 0 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="package://Marvin M6-S-CCS-696-V4.0_Base_and_Stand_Asm urdf/meshes/Base_L.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <joint name="Joint0_L" type="fixed">
+    <origin xyz="0 0.037 0.140" rpy="-1.5708 0 0" />
+    <parent link="Link_Stand" />
+    <child link="Base_L" />
+    <axis xyz="0 0 0" />
+  </joint>
+  <link name="Link1_L">
+    <inertial>
+      <origin xyz="0.00002347 0.00557150 -0.03075998" rpy="0 0 0" />
+      <mass value="1.9705" />
+      <inertia ixx="0.00492293" ixy="0.00000550" ixz="0.00000193" iyy="0.00526513" iyz="0.00033232" izz="0.00188107" />
+    </inertial>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="package://Marvin M6-S-CCS-696-V4.0_Base_and_Stand_Asm urdf/meshes/Link1_L.STL" />
+      </geometry>
+      <material name="">
+        <color rgba="0 1 0 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="package://Marvin M6-S-CCS-696-V4.0_Base_and_Stand_Asm urdf/meshes/Link1_L.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <joint name="Joint1_L" type="revolute">
+    <origin xyz="0 0 0.1745" rpy="0 0 0" />
+    <parent link="Base_L" />
+    <child link="Link1_L" />
+    <axis xyz="0 0 1" />
+    <limit lower="-3.1067" upper="3.1067" effort="108" velocity="3.1416" />
+  </joint>
+  <link name="Link2_L">
+    <inertial>
+      <origin xyz="0.00013483 0.06170460 0.00950639" rpy="0 0 0" />
+      <mass value="2.24398" />
+      <inertia ixx="0.01194933" ixy="0.00000336" ixz="0.00000091" iyy="0.00361581" iyz="-0.00132804" izz="0.01098356" />
+    </inertial>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="package://Marvin M6-S-CCS-696-V4.0_Base_and_Stand_Asm urdf/meshes/Link2_L.STL" />
+      </geometry>
+      <material name="">
+        <color rgba="0 0 1 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="package://Marvin M6-S-CCS-696-V4.0_Base_and_Stand_Asm urdf/meshes/Link2_L.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <joint name="Joint2_L" type="revolute">
+    <origin xyz="0 0 0" rpy="1.5708 0 0" />
+    <parent link="Link1_L" />
+    <child link="Link2_L" />
+    <axis xyz="0 0 1" />
+    <limit lower="-2.0944" upper="2.0944" effort="108" velocity="3.1416" />
+  </joint>
+  <link name="Link3_L">
+    <inertial>
+      <origin xyz="0.00968562 0.00246599 -0.04627302" rpy="0 0 0" />
+      <mass value="1.9242" />
+      <inertia ixx="0.00718224" ixy="0.00004413" ixz="0.00089552" iyy="0.00762563" iyz="0.00022096" izz="0.00178597" />
+    </inertial>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="package://Marvin M6-S-CCS-696-V4.0_Base_and_Stand_Asm urdf/meshes/Link3_L.STL" />
+      </geometry>
+      <material name="">
+        <color rgba="1 0 0 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="package://Marvin M6-S-CCS-696-V4.0_Base_and_Stand_Asm urdf/meshes/Link3_L.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <joint name="Joint3_L" type="revolute">
+    <origin xyz="0 0.287 0" rpy="-1.5708 0 0" />
+    <parent link="Link2_L" />
+    <child link="Link3_L" />
+    <axis xyz="0 0 1" />
+    <limit lower="-3.1067" upper="3.1067" effort="66" velocity="3.1416" />
+  </joint>
+  <link name="Link4_L">
+    <inertial>
+      <origin xyz="0.00850411 -0.04718223 0.00941509" rpy="0 0 0" />
+      <mass value="1.6085" />
+      <inertia ixx="0.00580480" ixy="-0.00066669" ixz="-0.00012722" iyy="0.00223807" iyz="0.00070523" izz="0.00533060" />
+    </inertial>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="package://Marvin M6-S-CCS-696-V4.0_Base_and_Stand_Asm urdf/meshes/Link4_L.STL" />
+      </geometry>
+      <material name="">
+        <color rgba="0 1 0 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="package://Marvin M6-S-CCS-696-V4.0_Base_and_Stand_Asm urdf/meshes/Link4_L.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <joint name="Joint4_L" type="revolute">
+    <origin xyz="0.018 0 0" rpy="-1.5708 0 3.1416" />
+    <parent link="Link3_L" />
+    <child link="Link4_L" />
+    <axis xyz="0 0 1" />
+    <limit lower="-2.5307" upper="1.0472" effort="66" velocity="3.1416" />
+  </joint>
+  <link name="Link5_L">
+    <inertial>
+      <origin xyz="0.00051127 0.00101064 -0.11271739" rpy="0 0 0" />
+      <mass value="2.0883" />
+      <inertia ixx="0.00626603" ixy="0.00004009" ixz="0.00005338" iyy="0.00564387" iyz="-0.00006193" izz="0.00243632" />
+    </inertial>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="package://Marvin M6-S-CCS-696-V4.0_Base_and_Stand_Asm urdf/meshes/Link5_L.STL" />
+      </geometry>
+      <material name="">
+        <color rgba="0 0 1 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="package://Marvin M6-S-CCS-696-V4.0_Base_and_Stand_Asm urdf/meshes/Link5_L.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <joint name="Joint5_L" type="revolute">
+    <origin xyz="0.018 -0.314 0" rpy="-1.5708 0 3.1416" />
+    <parent link="Link4_L" />
+    <child link="Link5_L" />
+    <axis xyz="0 0 1" />
+    <limit lower="-3.1067" upper="3.1067" effort="18" velocity="3.1416" />
+  </joint>
+  <link name="Link6_L">
+    <inertial>
+      <origin xyz="0.00032659 0.00531336 -0.00030182" rpy="0 0 0" />
+      <mass value="0.72496" />
+      <inertia ixx="0.00046040" ixy="0.00000189" ixz="0.00000083" iyy="0.00051716" iyz="-0.00000346" izz="0.00042521" />
+    </inertial>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="package://Marvin M6-S-CCS-696-V4.0_Base_and_Stand_Asm urdf/meshes/Link6_L.STL" />
+      </geometry>
+      <material name="">
+        <color rgba="1 0 0 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="package://Marvin M6-S-CCS-696-V4.0_Base_and_Stand_Asm urdf/meshes/Link6_L.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <joint name="Joint6_L" type="revolute">
+    <origin xyz="0 0 0" rpy="1.5708 -1.5708 0" />
+    <parent link="Link5_L" />
+    <child link="Link6_L" />
+    <axis xyz="0 0 1" />
+    <limit lower="-1.0472" upper="1.0472" effort="18" velocity="3.1416" />
+  </joint>
+  <link name="Link7_L">
+    <inertial>
+      <origin xyz="-0.00009108 -0.03153255 0.00889371" rpy="0 0 0" />
+      <mass value="0.68606" />
+      <inertia ixx="0.00173687" ixy="-0.00000345" ixz="-0.00000116" iyy="0.00089035" iyz="0.00030680" izz="0.00139406" />
+    </inertial>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="package://Marvin M6-S-CCS-696-V4.0_Base_and_Stand_Asm urdf/meshes/Link7_L.STL" />
+      </geometry>
+      <material name="">
+        <color rgba="0 1 0 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="package://Marvin M6-S-CCS-696-V4.0_Base_and_Stand_Asm urdf/meshes/Link7_L.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <joint name="Joint7_L" type="revolute">
+    <origin xyz="0 0 0" rpy="1.5708 -1.5708 0" />
+    <parent link="Link6_L" />
+    <child link="Link7_L" />
+    <axis xyz="0 0 1" />
+    <limit lower="-1.5708" upper="1.5708" effort="18" velocity="3.1416" />
+  </joint>
+  <link name="TCP_Link_L">
+    <inertial>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <mass value="0" />
+      <inertia ixx="0" ixy="0" ixz="0" iyy="0" iyz="0" izz="0" />
+    </inertial>
+  </link>
+  <joint name="JointTCP_L" type="fixed">
+    <origin xyz="0 -0.095 0" rpy="1.5708 -1.5708 0" />
+    <parent link="Link7_L" />
+    <child link="TCP_Link_L" />
+    <axis xyz="0 0 0" />
+  </joint>
+  <link name="Base_R">
+    <inertial>
+      <origin xyz="0.00032267 4.798E-05 0.04066353" rpy="0 0 0" />
+      <mass value="1.1962" />
+      <inertia ixx="0.00107329" ixy="-1.68E-06" ixz="-1.05E-05" iyy="0.00107003" iyz="-3.43E-06" izz="0.00127315" />
+    </inertial>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="package://Marvin M6-S-CCS-696-V4.0_Base_and_Stand_Asm urdf/meshes/Base_R.STL" />
+      </geometry>
+      <material name="">
+        <color rgba="1 0 0 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="package://Marvin M6-S-CCS-696-V4.0_Base_and_Stand_Asm urdf/meshes/Base_R.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <joint name="Joint0_R" type="fixed">
+    <origin xyz="0 -0.037 0.140" rpy="1.5708 0 0" />
+    <parent link="Link_Stand" />
+    <child link="Base_R" />
+    <axis xyz="0 0 0" />
+  </joint>
+  <link name="Link1_R">
+    <inertial>
+      <origin xyz="0.00002347 0.00557150 -0.03075998" rpy="0 0 0" />
+      <mass value="1.9705" />
+      <inertia ixx="0.00492293" ixy="0.00000550" ixz="0.00000193" iyy="0.00526513" iyz="0.00033232" izz="0.00188107" />
+    </inertial>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="package://Marvin M6-S-CCS-696-V4.0_Base_and_Stand_Asm urdf/meshes/Link1_R.STL" />
+      </geometry>
+      <material name="">
+        <color rgba="0 1 0 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="package://Marvin M6-S-CCS-696-V4.0_Base_and_Stand_Asm urdf/meshes/Link1_R.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <joint name="Joint1_R" type="revolute">
+    <origin xyz="0 0 0.1745" rpy="0 0 0" />
+    <parent link="Base_R" />
+    <child link="Link1_R" />
+    <axis xyz="0 0 1" />
+    <limit lower="-3.1067" upper="3.1067" effort="108" velocity="3.1416" />
+  </joint>
+  <link name="Link2_R">
+    <inertial>
+      <origin xyz="0.00013483 0.06170460 0.00950639" rpy="0 0 0" />
+      <mass value="2.24398" />
+      <inertia ixx="0.01194933" ixy="0.00000336" ixz="0.00000091" iyy="0.00361581" iyz="-0.00132804" izz="0.01098356" />
+    </inertial>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="package://Marvin M6-S-CCS-696-V4.0_Base_and_Stand_Asm urdf/meshes/Link2_R.STL" />
+      </geometry>
+      <material name="">
+        <color rgba="0 0 1 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="package://Marvin M6-S-CCS-696-V4.0_Base_and_Stand_Asm urdf/meshes/Link2_R.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <joint name="Joint2_R" type="revolute">
+    <origin xyz="0 0 0" rpy="1.5708 0 0" />
+    <parent link="Link1_R" />
+    <child link="Link2_R" />
+    <axis xyz="0 0 1" />
+    <limit lower="-2.0944" upper="2.0944" effort="108" velocity="3.1416" />
+  </joint>
+  <link name="Link3_R">
+    <inertial>
+      <origin xyz="0.00968562 0.00246599 -0.04627302" rpy="0 0 0" />
+      <mass value="1.9242" />
+      <inertia ixx="0.00718224" ixy="0.00004413" ixz="0.00089552" iyy="0.00762563" iyz="0.00022096" izz="0.00178597" />
+    </inertial>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="package://Marvin M6-S-CCS-696-V4.0_Base_and_Stand_Asm urdf/meshes/Link3_R.STL" />
+      </geometry>
+      <material name="">
+        <color rgba="1 0 0 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="package://Marvin M6-S-CCS-696-V4.0_Base_and_Stand_Asm urdf/meshes/Link3_R.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <joint name="Joint3_R" type="revolute">
+    <origin xyz="0 0.287 0" rpy="-1.5708 0 0" />
+    <parent link="Link2_R" />
+    <child link="Link3_R" />
+    <axis xyz="0 0 1" />
+    <limit lower="-3.1067" upper="3.1067" effort="66" velocity="3.1416" />
+  </joint>
+  <link name="Link4_R">
+    <inertial>
+      <origin xyz="0.00850411 -0.04718223 0.00941509" rpy="0 0 0" />
+      <mass value="1.6085" />
+      <inertia ixx="0.00580480" ixy="-0.00066669" ixz="-0.00012722" iyy="0.00223807" iyz="0.00070523" izz="0.00533060" />
+    </inertial>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="package://Marvin M6-S-CCS-696-V4.0_Base_and_Stand_Asm urdf/meshes/Link4_R.STL" />
+      </geometry>
+      <material name="">
+        <color rgba="0 1 0 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="package://Marvin M6-S-CCS-696-V4.0_Base_and_Stand_Asm urdf/meshes/Link4_R.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <joint name="Joint4_R" type="revolute">
+    <origin xyz="0.018 0 0" rpy="-1.5708 0 3.1416" />
+    <parent link="Link3_R" />
+    <child link="Link4_R" />
+    <axis xyz="0 0 1" />
+    <limit lower="-2.5307" upper="1.0472" effort="66" velocity="3.1416" />
+  </joint>
+  <link name="Link5_R">
+    <inertial>
+      <origin xyz="-0.00051127 -0.00101064 -0.11271739" rpy="0 0 0" />
+      <mass value="2.0883" />
+      <inertia ixx="0.00626603" ixy="0.00004009" ixz="-0.00005338" iyy="0.00564387" iyz="0.00006193" izz="0.00243632" />
+    </inertial>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="package://Marvin M6-S-CCS-696-V4.0_Base_and_Stand_Asm urdf/meshes/Link5_R.STL" />
+      </geometry>
+      <material name="">
+        <color rgba="0 0 1 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="package://Marvin M6-S-CCS-696-V4.0_Base_and_Stand_Asm urdf/meshes/Link5_R.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <joint name="Joint5_R" type="revolute">
+    <origin xyz="0.018 -0.314 0" rpy="-1.5708 0 3.1416" />
+    <parent link="Link4_R" />
+    <child link="Link5_R" />
+    <axis xyz="0 0 1" />
+    <limit lower="-3.1067" upper="3.1067" effort="18" velocity="3.1416" />
+  </joint>
+  <link name="Link6_R">
+    <inertial>
+      <origin xyz="0.00032659 -0.00531336 0.00030182" rpy="0 0 0" />
+      <mass value="0.72496" />
+      <inertia ixx="0.00046040" ixy="-0.00000189" ixz="-0.00000083" iyy="0.00051716" iyz="-0.00000346" izz="0.00042521" />
+    </inertial>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="package://Marvin M6-S-CCS-696-V4.0_Base_and_Stand_Asm urdf/meshes/Link6_R.STL" />
+      </geometry>
+      <material name="">
+        <color rgba="1 0 0 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="package://Marvin M6-S-CCS-696-V4.0_Base_and_Stand_Asm urdf/meshes/Link6_R.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <joint name="Joint6_R" type="revolute">
+    <origin xyz="0 0 0" rpy="1.5708 -1.5708 0" />
+    <parent link="Link5_R" />
+    <child link="Link6_R" />
+    <axis xyz="0 0 1" />
+    <limit lower="-1.0472" upper="1.0472" effort="18" velocity="3.1416" />
+  </joint>
+  <link name="Link7_R">
+    <inertial>
+      <origin xyz="-0.00009108 -0.03153255 0.00889371" rpy="0 0 0" />
+      <mass value="0.68606" />
+      <inertia ixx="0.00173687" ixy="-0.00000345" ixz="-0.00000116" iyy="0.00089035" iyz="0.00030680" izz="0.00139406" />
+    </inertial>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="package://Marvin M6-S-CCS-696-V4.0_Base_and_Stand_Asm urdf/meshes/Link7_R.STL" />
+      </geometry>
+      <material name="">
+        <color rgba="0 1 0 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="package://Marvin M6-S-CCS-696-V4.0_Base_and_Stand_Asm urdf/meshes/Link7_R.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <joint name="Joint7_R" type="revolute">
+    <origin xyz="0 0 0" rpy="1.5708 -1.5708 0" />
+    <parent link="Link6_R" />
+    <child link="Link7_R" />
+    <axis xyz="0 0 1" />
+    <limit lower="-1.5708" upper="1.5708" effort="18" velocity="3.1416" />
+  </joint>
+  <link name="TCP_Link_R">
+    <inertial>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <mass value="0" />
+      <inertia ixx="0" ixy="0" ixz="0" iyy="0" iyz="0" izz="0" />
+    </inertial>
+  </link>
+  <joint name="JointTCP_R" type="fixed">
+    <origin xyz="0 -0.095 0" rpy="1.5708 -1.5708 0" />
+    <parent link="Link7_R" />
+    <child link="TCP_Link_R" />
+    <axis xyz="0 0 0" />
+  </joint>
+  <link name="gripL_Base">
+    <inertial>
+      <origin xyz="-3.2445E-05 0.0015339 0.034823" rpy="0 0 0" />
+      <mass value="0.27081" />
+      <inertia ixx="0.00022762" ixy="1.4077E-08" ixz="3.9622E-09" iyy="0.00017482" iyz="-3.0319E-07" izz="0.00011579" />
+    </inertial>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="package://rag100_050/meshes/gripRAG_Base.STL" />
+      </geometry>
+      <material name="">
+        <color rgba="0.79216 0.81961 0.93333 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="package://rag100_050/meshes/gripRAG_Base.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <link name="gripL_Link1_R">
+    <inertial>
+      <origin xyz="0.017601 -0.0041235 0.0062497" rpy="0 0 0" />
+      <mass value="0.0064515" />
+      <inertia ixx="2.4867E-07" ixy="2.5129E-07" ixz="8.6954E-12" iyy="1.2722E-06" iyz="-1.4454E-11" izz="1.3252E-06" />
+    </inertial>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="package://rag100_050/meshes/gripRAG_Link1_R.STL" />
+      </geometry>
+      <material name="">
+        <color rgba="0.79216 0.81961 0.93333 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="package://rag100_050/meshes/gripRAG_Link1_R.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <joint name="gripL_finger_joint" type="revolute">
+    <origin xyz="-0.00625 0.028 0.0721" rpy="1.5708 0 1.5708" />
+    <parent link="gripL_Base" />
+    <child link="gripL_Link1_R" />
+    <axis xyz="0 0 1" />
+    <limit lower="0.0" upper="0.8" effort="10" velocity="3.14" />
+  </joint>
+  <link name="gripL_Link2_R">
+    <inertial>
+      <origin xyz="0.0096629 0.025899 0.0075986" rpy="0 0 0" />
+      <mass value="0.0083554" />
+      <inertia ixx="2.3411E-06" ixy="-7.2741E-07" ixz="-2.3685E-11" iyy="1.1497E-06" iyz="-5.792E-11" izz="2.1353E-06" />
+    </inertial>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="package://rag100_050/meshes/gripRAG_Link2_R.STL" />
+      </geometry>
+      <material name="">
+        <color rgba="0.79216 0.81961 0.93333 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="package://rag100_050/meshes/gripRAG_Link2_R.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <joint name="gripL_Joint2_R" type="revolute">
+    <origin xyz="0.033979 -0.0083921 -0.00135" rpy="0 0 0" />
+    <parent link="gripL_Link1_R" />
+    <child link="gripL_Link2_R" />
+    <axis xyz="0 0 -1" />
+    <limit lower="-1.74" upper="1.74" effort="10" velocity="3.14" />
+    <mimic joint="gripL_finger_joint" multiplier="0.446" offset="-0.00984" />
+  </joint>
+  <link name="gripL_Link3_R">
+    <inertial>
+      <origin xyz="-0.014416 0.023851 0.0076" rpy="0 0 0" />
+      <mass value="0.016453" />
+      <inertia ixx="2.437E-06" ixy="1.0012E-06" ixz="-3.0804E-13" iyy="2.1386E-06" iyz="2.181E-12" izz="3.8582E-06" />
+    </inertial>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="package://rag100_050/meshes/gripRAG_Link3_R.STL" />
+      </geometry>
+      <material name="">
+        <color rgba="0.79216 0.81961 0.93333 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="package://rag100_050/meshes/gripRAG_Link3_R.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <joint name="gripL_Joint3_R" type="revolute">
+    <origin xyz="0.020455 0.052131 0" rpy="0 0 0" />
+    <parent link="gripL_Link2_R" />
+    <child link="gripL_Link3_R" />
+    <axis xyz="0 0 -1" />
+    <limit lower="-1.74" upper="1.74" effort="10" velocity="3.14" />
+    <mimic joint="gripL_finger_joint" multiplier="0.0" offset="0.0" />
+  </joint>
+  <link name="gripL_Link4_R">
+    <inertial>
+      <origin xyz="-0.027859 -0.022452 0.0076001" rpy="0 0 0" />
+      <mass value="0.011371" />
+      <inertia ixx="3.2439E-06" ixy="-1.7023E-06" ixz="-7.1988E-11" iyy="3.9843E-06" iyz="-1.7125E-11" izz="3.7905E-06" />
+    </inertial>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="package://rag100_050/meshes/gripRAG_Link4_R.STL" />
+      </geometry>
+      <material name="">
+        <color rgba="0.79216 0.81961 0.93333 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="package://rag100_050/meshes/gripRAG_Link4_R.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <joint name="gripL_Joint4_R" type="revolute">
+    <origin xyz="-0.018725 0.0070271 0" rpy="0 0 0" />
+    <parent link="gripL_Link3_R" />
+    <child link="gripL_Link4_R" />
+    <axis xyz="0 0 -1" />
+    <limit lower="-1.74" upper="1.74" effort="10" velocity="3.14" />
+    <mimic joint="gripL_finger_joint" multiplier="-0.1279" offset="0.01617" />
+  </joint>
+  <link name="gripL_Link1_L">
+    <inertial>
+      <origin xyz="-0.017647 -0.0039212 0.0062503" rpy="0 0 0" />
+      <mass value="0.0064515" />
+      <inertia ixx="2.4303E-07" ixy="-2.3948E-07" ixz="8.8608E-12" iyy="1.2779E-06" iyz="1.4353E-11" izz="1.3252E-06" />
+    </inertial>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="package://rag100_050/meshes/gripRAG_Link1_L.STL" />
+      </geometry>
+      <material name="">
+        <color rgba="0.79216 0.81961 0.93333 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="package://rag100_050/meshes/gripRAG_Link1_L.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <joint name="gripL_Joint1_L" type="revolute">
+    <origin xyz="-0.00625 -0.028 0.0721" rpy="1.5708 0 1.5708" />
+    <parent link="gripL_Base" />
+    <child link="gripL_Link1_L" />
+    <axis xyz="0 0 1" />
+    <limit lower="-1.74" upper="1.74" effort="10" velocity="3.14" />
+    <mimic joint="gripL_finger_joint" multiplier="-1.0" offset="0.0" />
+  </joint>
+  <link name="gripL_Link2_L">
+    <inertial>
+      <origin xyz="-0.0092533 0.023763 0.0076014" rpy="0 0 0" />
+      <mass value="0.0083554" />
+      <inertia ixx="2.3399E-06" ixy="7.2837E-07" ixz="-2.3732E-11" iyy="1.1509E-06" iyz="5.7902E-11" izz="2.1353E-06" />
+    </inertial>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="package://rag100_050/meshes/gripRAG_Link2_L.STL" />
+      </geometry>
+      <material name="">
+        <color rgba="0.79216 0.81961 0.93333 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="package://rag100_050/meshes/gripRAG_Link2_L.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <joint name="gripL_Joint2_L" type="revolute">
+    <origin xyz="-0.034504 -0.0058736 -0.00135" rpy="0 0 0" />
+    <parent link="gripL_Link1_L" />
+    <child link="gripL_Link2_L" />
+    <axis xyz="0 0 -1" />
+    <limit lower="-1.74" upper="1.74" effort="10" velocity="3.14" />
+    <mimic joint="gripL_finger_joint" multiplier="-0.4489" offset="0.00878" />
+  </joint>
+  <link name="gripL_Link3_L">
+    <inertial>
+      <origin xyz="0.014888 0.023559 0.0076" rpy="0 0 0" />
+      <mass value="0.016453" />
+      <inertia ixx="2.3971E-06" ixy="-1.0064E-06" ixz="-3.5139E-13" iyy="2.1785E-06" iyz="-2.1746E-12" izz="3.8582E-06" />
+    </inertial>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="package://rag100_050/meshes/gripRAG_Link3_L.STL" />
+      </geometry>
+      <material name="">
+        <color rgba="0.79216 0.81961 0.93333 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="package://rag100_050/meshes/gripRAG_Link3_L.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <joint name="gripL_Joint3_L" type="revolute">
+    <origin xyz="-0.020067 0.049986 0" rpy="0 0 0" />
+    <parent link="gripL_Link2_L" />
+    <child link="gripL_Link3_L" />
+    <axis xyz="0 0 -1" />
+    <limit lower="-1.74" upper="1.74" effort="10" velocity="3.14" />
+    <mimic joint="gripL_finger_joint" multiplier="0.0" offset="0.0" />
+  </joint>
+  <link name="gripL_Link4_L">
+    <inertial>
+      <origin xyz="0.025021 -0.025758 0.0076001" rpy="0 0 0" />
+      <mass value="0.011371" />
+      <inertia ixx="3.244E-06" ixy="1.7023E-06" ixz="3.2061E-11" iyy="3.9842E-06" iyz="-6.6678E-11" izz="3.7905E-06" />
+    </inertial>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="package://rag100_050/meshes/gripRAG_Link4_L.STL" />
+      </geometry>
+      <material name="">
+        <color rgba="0.79216 0.81961 0.93333 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="package://rag100_050/meshes/gripRAG_Link4_L.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <joint name="gripL_Joint4_L" type="revolute">
+    <origin xyz="0.021699 0.0099581 0" rpy="0 0 0" />
+    <parent link="gripL_Link3_L" />
+    <child link="gripL_Link4_L" />
+    <axis xyz="0 0 1" />
+    <limit lower="-1.74" upper="1.74" effort="10" velocity="3.14" />
+    <mimic joint="gripL_finger_joint" multiplier="-0.1418" offset="0.01564" />
+  </joint>
+  <joint name="gripL_mount" type="fixed">
+    <origin xyz="0.0 0.0 0.0" rpy="0.0 0.0 1.5708" />
+    <parent link="TCP_Link_L" />
+    <child link="gripL_Base" />
+  </joint>
+  <link name="gripR_Base">
+    <inertial>
+      <origin xyz="-3.2445E-05 0.0015339 0.034823" rpy="0 0 0" />
+      <mass value="0.27081" />
+      <inertia ixx="0.00022762" ixy="1.4077E-08" ixz="3.9622E-09" iyy="0.00017482" iyz="-3.0319E-07" izz="0.00011579" />
+    </inertial>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="package://rag100_050/meshes/gripRAG_Base.STL" />
+      </geometry>
+      <material name="">
+        <color rgba="0.79216 0.81961 0.93333 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="package://rag100_050/meshes/gripRAG_Base.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <link name="gripR_Link1_R">
+    <inertial>
+      <origin xyz="0.017601 -0.0041235 0.0062497" rpy="0 0 0" />
+      <mass value="0.0064515" />
+      <inertia ixx="2.4867E-07" ixy="2.5129E-07" ixz="8.6954E-12" iyy="1.2722E-06" iyz="-1.4454E-11" izz="1.3252E-06" />
+    </inertial>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="package://rag100_050/meshes/gripRAG_Link1_R.STL" />
+      </geometry>
+      <material name="">
+        <color rgba="0.79216 0.81961 0.93333 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="package://rag100_050/meshes/gripRAG_Link1_R.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <joint name="gripR_finger_joint" type="revolute">
+    <origin xyz="-0.00625 0.028 0.0721" rpy="1.5708 0 1.5708" />
+    <parent link="gripR_Base" />
+    <child link="gripR_Link1_R" />
+    <axis xyz="0 0 1" />
+    <limit lower="0.0" upper="0.8" effort="10" velocity="3.14" />
+  </joint>
+  <link name="gripR_Link2_R">
+    <inertial>
+      <origin xyz="0.0096629 0.025899 0.0075986" rpy="0 0 0" />
+      <mass value="0.0083554" />
+      <inertia ixx="2.3411E-06" ixy="-7.2741E-07" ixz="-2.3685E-11" iyy="1.1497E-06" iyz="-5.792E-11" izz="2.1353E-06" />
+    </inertial>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="package://rag100_050/meshes/gripRAG_Link2_R.STL" />
+      </geometry>
+      <material name="">
+        <color rgba="0.79216 0.81961 0.93333 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="package://rag100_050/meshes/gripRAG_Link2_R.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <joint name="gripR_Joint2_R" type="revolute">
+    <origin xyz="0.033979 -0.0083921 -0.00135" rpy="0 0 0" />
+    <parent link="gripR_Link1_R" />
+    <child link="gripR_Link2_R" />
+    <axis xyz="0 0 -1" />
+    <limit lower="-1.74" upper="1.74" effort="10" velocity="3.14" />
+    <mimic joint="gripR_finger_joint" multiplier="0.446" offset="-0.00984" />
+  </joint>
+  <link name="gripR_Link3_R">
+    <inertial>
+      <origin xyz="-0.014416 0.023851 0.0076" rpy="0 0 0" />
+      <mass value="0.016453" />
+      <inertia ixx="2.437E-06" ixy="1.0012E-06" ixz="-3.0804E-13" iyy="2.1386E-06" iyz="2.181E-12" izz="3.8582E-06" />
+    </inertial>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="package://rag100_050/meshes/gripRAG_Link3_R.STL" />
+      </geometry>
+      <material name="">
+        <color rgba="0.79216 0.81961 0.93333 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="package://rag100_050/meshes/gripRAG_Link3_R.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <joint name="gripR_Joint3_R" type="revolute">
+    <origin xyz="0.020455 0.052131 0" rpy="0 0 0" />
+    <parent link="gripR_Link2_R" />
+    <child link="gripR_Link3_R" />
+    <axis xyz="0 0 -1" />
+    <limit lower="-1.74" upper="1.74" effort="10" velocity="3.14" />
+    <mimic joint="gripR_finger_joint" multiplier="0.0" offset="0.0" />
+  </joint>
+  <link name="gripR_Link4_R">
+    <inertial>
+      <origin xyz="-0.027859 -0.022452 0.0076001" rpy="0 0 0" />
+      <mass value="0.011371" />
+      <inertia ixx="3.2439E-06" ixy="-1.7023E-06" ixz="-7.1988E-11" iyy="3.9843E-06" iyz="-1.7125E-11" izz="3.7905E-06" />
+    </inertial>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="package://rag100_050/meshes/gripRAG_Link4_R.STL" />
+      </geometry>
+      <material name="">
+        <color rgba="0.79216 0.81961 0.93333 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="package://rag100_050/meshes/gripRAG_Link4_R.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <joint name="gripR_Joint4_R" type="revolute">
+    <origin xyz="-0.018725 0.0070271 0" rpy="0 0 0" />
+    <parent link="gripR_Link3_R" />
+    <child link="gripR_Link4_R" />
+    <axis xyz="0 0 -1" />
+    <limit lower="-1.74" upper="1.74" effort="10" velocity="3.14" />
+    <mimic joint="gripR_finger_joint" multiplier="-0.1279" offset="0.01617" />
+  </joint>
+  <link name="gripR_Link1_L">
+    <inertial>
+      <origin xyz="-0.017647 -0.0039212 0.0062503" rpy="0 0 0" />
+      <mass value="0.0064515" />
+      <inertia ixx="2.4303E-07" ixy="-2.3948E-07" ixz="8.8608E-12" iyy="1.2779E-06" iyz="1.4353E-11" izz="1.3252E-06" />
+    </inertial>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="package://rag100_050/meshes/gripRAG_Link1_L.STL" />
+      </geometry>
+      <material name="">
+        <color rgba="0.79216 0.81961 0.93333 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="package://rag100_050/meshes/gripRAG_Link1_L.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <joint name="gripR_Joint1_L" type="revolute">
+    <origin xyz="-0.00625 -0.028 0.0721" rpy="1.5708 0 1.5708" />
+    <parent link="gripR_Base" />
+    <child link="gripR_Link1_L" />
+    <axis xyz="0 0 1" />
+    <limit lower="-1.74" upper="1.74" effort="10" velocity="3.14" />
+    <mimic joint="gripR_finger_joint" multiplier="-1.0" offset="0.0" />
+  </joint>
+  <link name="gripR_Link2_L">
+    <inertial>
+      <origin xyz="-0.0092533 0.023763 0.0076014" rpy="0 0 0" />
+      <mass value="0.0083554" />
+      <inertia ixx="2.3399E-06" ixy="7.2837E-07" ixz="-2.3732E-11" iyy="1.1509E-06" iyz="5.7902E-11" izz="2.1353E-06" />
+    </inertial>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="package://rag100_050/meshes/gripRAG_Link2_L.STL" />
+      </geometry>
+      <material name="">
+        <color rgba="0.79216 0.81961 0.93333 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="package://rag100_050/meshes/gripRAG_Link2_L.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <joint name="gripR_Joint2_L" type="revolute">
+    <origin xyz="-0.034504 -0.0058736 -0.00135" rpy="0 0 0" />
+    <parent link="gripR_Link1_L" />
+    <child link="gripR_Link2_L" />
+    <axis xyz="0 0 -1" />
+    <limit lower="-1.74" upper="1.74" effort="10" velocity="3.14" />
+    <mimic joint="gripR_finger_joint" multiplier="-0.4489" offset="0.00878" />
+  </joint>
+  <link name="gripR_Link3_L">
+    <inertial>
+      <origin xyz="0.014888 0.023559 0.0076" rpy="0 0 0" />
+      <mass value="0.016453" />
+      <inertia ixx="2.3971E-06" ixy="-1.0064E-06" ixz="-3.5139E-13" iyy="2.1785E-06" iyz="-2.1746E-12" izz="3.8582E-06" />
+    </inertial>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="package://rag100_050/meshes/gripRAG_Link3_L.STL" />
+      </geometry>
+      <material name="">
+        <color rgba="0.79216 0.81961 0.93333 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="package://rag100_050/meshes/gripRAG_Link3_L.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <joint name="gripR_Joint3_L" type="revolute">
+    <origin xyz="-0.020067 0.049986 0" rpy="0 0 0" />
+    <parent link="gripR_Link2_L" />
+    <child link="gripR_Link3_L" />
+    <axis xyz="0 0 -1" />
+    <limit lower="-1.74" upper="1.74" effort="10" velocity="3.14" />
+    <mimic joint="gripR_finger_joint" multiplier="0.0" offset="0.0" />
+  </joint>
+  <link name="gripR_Link4_L">
+    <inertial>
+      <origin xyz="0.025021 -0.025758 0.0076001" rpy="0 0 0" />
+      <mass value="0.011371" />
+      <inertia ixx="3.244E-06" ixy="1.7023E-06" ixz="3.2061E-11" iyy="3.9842E-06" iyz="-6.6678E-11" izz="3.7905E-06" />
+    </inertial>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="package://rag100_050/meshes/gripRAG_Link4_L.STL" />
+      </geometry>
+      <material name="">
+        <color rgba="0.79216 0.81961 0.93333 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="package://rag100_050/meshes/gripRAG_Link4_L.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <joint name="gripR_Joint4_L" type="revolute">
+    <origin xyz="0.021699 0.0099581 0" rpy="0 0 0" />
+    <parent link="gripR_Link3_L" />
+    <child link="gripR_Link4_L" />
+    <axis xyz="0 0 1" />
+    <limit lower="-1.74" upper="1.74" effort="10" velocity="3.14" />
+    <mimic joint="gripR_finger_joint" multiplier="-0.1418" offset="0.01564" />
+  </joint>
+  <joint name="gripR_mount" type="fixed">
+    <origin xyz="0.0 0.0 0.0" rpy="0.0 0.0 1.5708" />
+    <parent link="TCP_Link_R" />
+    <child link="gripR_Base" />
+  </joint>
+</robot>
