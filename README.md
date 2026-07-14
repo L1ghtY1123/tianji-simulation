@@ -43,9 +43,10 @@ against the live copy without touching the snapshot.
 ## Quickstart: drive the sim from the web console
 
 ```bash
-# 1. start a twin (pick one backend)
+# 1. start a twin (pick one backend; add --scene pickplace for the tabletop task)
 $ISAACSIM_PYTHON_EXE scripts/run_digital_twin.py --gui                     # Isaac Sim
 .venv-mj/bin/python  scripts/run_digital_twin.py --backend mujoco --gui   # MuJoCo
+.venv-mj/bin/python  scripts/run_digital_twin.py --backend mujoco --scene pickplace --gui
 
 # 2. start the web console (other terminal)
 cd ~/tianji_base && .venv-urdf/bin/python marvin_web.py                   # → http://127.0.0.1:8000
