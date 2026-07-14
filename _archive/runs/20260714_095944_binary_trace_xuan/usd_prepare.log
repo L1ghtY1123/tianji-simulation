@@ -1,0 +1,707 @@
+{
+  "source": "/srv/robotics/shared/tianji/仿真用/Marvin_M6_Robotiq.usd",
+  "source_sha256": "7a335f1ad097e8b759a76d3c8d08f1cf24a4400250d558552984d6199be636b2",
+  "output": "/srv/robotics/shared/tianji/仿真用/runs/20260714_095944_binary_trace_xuan/runner_compatible.usd",
+  "output_sha256": "ed3bf299ca7d6a4f41a0af1cbf940905a52f630824982f7d9609536fba088a03",
+  "topology_mode": "flattened_nested_grippers",
+  "camera_lens_scale": 1.0,
+  "normalize_gripper_mimic": false,
+  "follower_drive_policy": "remove drive; preserve source mimic attributes",
+  "follower_changes": [
+    {
+      "joint": "/Marvin_M6_Robotiq/CosmosFrankaRobotiq_L/Robotiq_2F_85/Joints/right_outer_knuckle_joint",
+      "before": {
+        "schemas": [
+          "MaterialBindingAPI",
+          "IsaacJointAPI",
+          "PhysxJointAPI",
+          "PhysxMimicJointAPI:rotZ",
+          "PhysicsJointStateAPI:angular"
+        ],
+        "properties": {
+          "drive:angular:physics:damping": "5000.0",
+          "drive:angular:physics:maxForce": "5.0",
+          "drive:angular:physics:stiffness": "0.0",
+          "physxMimicJoint:rotZ:dampingRatio": "0.0",
+          "physxMimicJoint:rotZ:gearing": "-1.0",
+          "physxMimicJoint:rotZ:naturalFrequency": "1000000.0",
+          "physxMimicJoint:rotZ:referenceJoint": [
+            "/Marvin_M6_Robotiq/CosmosFrankaRobotiq_L/Robotiq_2F_85/Joints/finger_joint"
+          ]
+        }
+      },
+      "after": {
+        "schemas": [
+          "MaterialBindingAPI",
+          "IsaacJointAPI",
+          "PhysxJointAPI",
+          "PhysxMimicJointAPI:rotZ",
+          "PhysicsJointStateAPI:angular"
+        ],
+        "properties": {
+          "physxMimicJoint:rotZ:dampingRatio": "0.0",
+          "physxMimicJoint:rotZ:gearing": "-1.0",
+          "physxMimicJoint:rotZ:naturalFrequency": "1000000.0",
+          "physxMimicJoint:rotZ:referenceJoint": [
+            "/Marvin_M6_Robotiq/CosmosFrankaRobotiq_L/Robotiq_2F_85/Joints/finger_joint"
+          ]
+        }
+      },
+      "removed_drive_properties": [
+        "drive:angular:physics:damping",
+        "drive:angular:physics:maxForce",
+        "drive:angular:physics:stiffness"
+      ]
+    },
+    {
+      "joint": "/Marvin_M6_Robotiq/CosmosFrankaRobotiq_L/Robotiq_2F_85/Joints/right_inner_finger_joint",
+      "before": {
+        "schemas": [
+          "IsaacJointAPI",
+          "PhysxJointAPI",
+          "PhysxMimicJointAPI:rotX",
+          "PhysicsDriveAPI:angular",
+          "PhysicsJointStateAPI:angular"
+        ],
+        "properties": {
+          "drive:angular:physics:damping": "0.0",
+          "drive:angular:physics:maxForce": "inf",
+          "drive:angular:physics:stiffness": "0.0",
+          "drive:angular:physics:targetPosition": "0.0",
+          "drive:angular:physics:targetVelocity": "0.0",
+          "drive:angular:physics:type": "force",
+          "physxMimicJoint:rotX:dampingRatio": "0.05000000074505806",
+          "physxMimicJoint:rotX:gearing": "-1.0",
+          "physxMimicJoint:rotX:naturalFrequency": "1000.0",
+          "physxMimicJoint:rotX:referenceJoint": [
+            "/Marvin_M6_Robotiq/CosmosFrankaRobotiq_L/Robotiq_2F_85/Joints/finger_joint"
+          ]
+        }
+      },
+      "after": {
+        "schemas": [
+          "IsaacJointAPI",
+          "PhysxJointAPI",
+          "PhysxMimicJointAPI:rotX",
+          "PhysicsJointStateAPI:angular"
+        ],
+        "properties": {
+          "physxMimicJoint:rotX:dampingRatio": "0.05000000074505806",
+          "physxMimicJoint:rotX:gearing": "-1.0",
+          "physxMimicJoint:rotX:naturalFrequency": "1000.0",
+          "physxMimicJoint:rotX:referenceJoint": [
+            "/Marvin_M6_Robotiq/CosmosFrankaRobotiq_L/Robotiq_2F_85/Joints/finger_joint"
+          ]
+        }
+      },
+      "removed_drive_properties": [
+        "drive:angular:physics:damping",
+        "drive:angular:physics:maxForce",
+        "drive:angular:physics:stiffness",
+        "drive:angular:physics:targetPosition"
+      ]
+    },
+    {
+      "joint": "/Marvin_M6_Robotiq/CosmosFrankaRobotiq_L/Robotiq_2F_85/Joints/right_inner_finger_knuckle_joint",
+      "before": {
+        "schemas": [
+          "MaterialBindingAPI",
+          "IsaacJointAPI",
+          "PhysxJointAPI",
+          "PhysxMimicJointAPI:rotX",
+          "PhysicsDriveAPI:angular",
+          "PhysicsJointStateAPI:angular"
+        ],
+        "properties": {
+          "drive:angular:physics:damping": "0.0",
+          "drive:angular:physics:maxForce": "inf",
+          "drive:angular:physics:stiffness": "0.0",
+          "drive:angular:physics:targetPosition": "0.0",
+          "drive:angular:physics:targetVelocity": "0.0",
+          "drive:angular:physics:type": "force",
+          "physxMimicJoint:rotX:dampingRatio": "0.05000000074505806",
+          "physxMimicJoint:rotX:gearing": "1.0",
+          "physxMimicJoint:rotX:naturalFrequency": "1000.0",
+          "physxMimicJoint:rotX:referenceJoint": [
+            "/Marvin_M6_Robotiq/CosmosFrankaRobotiq_L/Robotiq_2F_85/Joints/finger_joint"
+          ]
+        }
+      },
+      "after": {
+        "schemas": [
+          "MaterialBindingAPI",
+          "IsaacJointAPI",
+          "PhysxJointAPI",
+          "PhysxMimicJointAPI:rotX",
+          "PhysicsJointStateAPI:angular"
+        ],
+        "properties": {
+          "physxMimicJoint:rotX:dampingRatio": "0.05000000074505806",
+          "physxMimicJoint:rotX:gearing": "1.0",
+          "physxMimicJoint:rotX:naturalFrequency": "1000.0",
+          "physxMimicJoint:rotX:referenceJoint": [
+            "/Marvin_M6_Robotiq/CosmosFrankaRobotiq_L/Robotiq_2F_85/Joints/finger_joint"
+          ]
+        }
+      },
+      "removed_drive_properties": [
+        "drive:angular:physics:damping",
+        "drive:angular:physics:stiffness",
+        "drive:angular:physics:targetPosition"
+      ]
+    },
+    {
+      "joint": "/Marvin_M6_Robotiq/CosmosFrankaRobotiq_L/Robotiq_2F_85/Joints/left_inner_finger_knuckle_joint",
+      "before": {
+        "schemas": [
+          "MaterialBindingAPI",
+          "IsaacJointAPI",
+          "PhysxJointAPI",
+          "PhysxMimicJointAPI:rotX",
+          "PhysicsDriveAPI:angular",
+          "PhysicsJointStateAPI:angular"
+        ],
+        "properties": {
+          "drive:angular:physics:damping": "0.0",
+          "drive:angular:physics:maxForce": "inf",
+          "drive:angular:physics:stiffness": "0.0",
+          "drive:angular:physics:targetPosition": "0.0",
+          "drive:angular:physics:targetVelocity": "0.0",
+          "drive:angular:physics:type": "force",
+          "physxMimicJoint:rotX:dampingRatio": "0.05000000074505806",
+          "physxMimicJoint:rotX:gearing": "1.0",
+          "physxMimicJoint:rotX:naturalFrequency": "1000.0",
+          "physxMimicJoint:rotX:referenceJoint": [
+            "/Marvin_M6_Robotiq/CosmosFrankaRobotiq_L/Robotiq_2F_85/Joints/finger_joint"
+          ]
+        }
+      },
+      "after": {
+        "schemas": [
+          "MaterialBindingAPI",
+          "IsaacJointAPI",
+          "PhysxJointAPI",
+          "PhysxMimicJointAPI:rotX",
+          "PhysicsJointStateAPI:angular"
+        ],
+        "properties": {
+          "physxMimicJoint:rotX:dampingRatio": "0.05000000074505806",
+          "physxMimicJoint:rotX:gearing": "1.0",
+          "physxMimicJoint:rotX:naturalFrequency": "1000.0",
+          "physxMimicJoint:rotX:referenceJoint": [
+            "/Marvin_M6_Robotiq/CosmosFrankaRobotiq_L/Robotiq_2F_85/Joints/finger_joint"
+          ]
+        }
+      },
+      "removed_drive_properties": [
+        "drive:angular:physics:damping",
+        "drive:angular:physics:stiffness"
+      ]
+    },
+    {
+      "joint": "/Marvin_M6_Robotiq/CosmosFrankaRobotiq_L/Robotiq_2F_85/Joints/left_inner_finger_joint",
+      "before": {
+        "schemas": [
+          "IsaacJointAPI",
+          "PhysxJointAPI",
+          "PhysxMimicJointAPI:rotX",
+          "PhysicsDriveAPI:angular",
+          "PhysicsJointStateAPI:angular"
+        ],
+        "properties": {
+          "drive:angular:physics:damping": "0.0",
+          "drive:angular:physics:maxForce": "inf",
+          "drive:angular:physics:stiffness": "0.0",
+          "drive:angular:physics:targetPosition": "0.0",
+          "drive:angular:physics:targetVelocity": "0.0",
+          "drive:angular:physics:type": "force",
+          "physxMimicJoint:rotX:dampingRatio": "0.05000000074505806",
+          "physxMimicJoint:rotX:gearing": "1.0",
+          "physxMimicJoint:rotX:naturalFrequency": "1000.0",
+          "physxMimicJoint:rotX:referenceJoint": [
+            "/Marvin_M6_Robotiq/CosmosFrankaRobotiq_L/Robotiq_2F_85/Joints/finger_joint"
+          ]
+        }
+      },
+      "after": {
+        "schemas": [
+          "IsaacJointAPI",
+          "PhysxJointAPI",
+          "PhysxMimicJointAPI:rotX",
+          "PhysicsJointStateAPI:angular"
+        ],
+        "properties": {
+          "physxMimicJoint:rotX:dampingRatio": "0.05000000074505806",
+          "physxMimicJoint:rotX:gearing": "1.0",
+          "physxMimicJoint:rotX:naturalFrequency": "1000.0",
+          "physxMimicJoint:rotX:referenceJoint": [
+            "/Marvin_M6_Robotiq/CosmosFrankaRobotiq_L/Robotiq_2F_85/Joints/finger_joint"
+          ]
+        }
+      },
+      "removed_drive_properties": [
+        "drive:angular:physics:damping",
+        "drive:angular:physics:maxForce",
+        "drive:angular:physics:stiffness",
+        "drive:angular:physics:targetPosition"
+      ]
+    },
+    {
+      "joint": "/Marvin_M6_Robotiq/CosmosFrankaRobotiq_R/Robotiq_2F_85/Joints/right_outer_knuckle_joint",
+      "before": {
+        "schemas": [
+          "MaterialBindingAPI",
+          "IsaacJointAPI",
+          "PhysxJointAPI",
+          "PhysxMimicJointAPI:rotZ",
+          "PhysicsJointStateAPI:angular"
+        ],
+        "properties": {
+          "drive:angular:physics:damping": "5000.0",
+          "drive:angular:physics:maxForce": "5.0",
+          "drive:angular:physics:stiffness": "0.0",
+          "physxMimicJoint:rotZ:dampingRatio": "0.0",
+          "physxMimicJoint:rotZ:gearing": "-1.0",
+          "physxMimicJoint:rotZ:naturalFrequency": "1000000.0",
+          "physxMimicJoint:rotZ:referenceJoint": [
+            "/Marvin_M6_Robotiq/CosmosFrankaRobotiq_R/Robotiq_2F_85/Joints/finger_joint"
+          ]
+        }
+      },
+      "after": {
+        "schemas": [
+          "MaterialBindingAPI",
+          "IsaacJointAPI",
+          "PhysxJointAPI",
+          "PhysxMimicJointAPI:rotZ",
+          "PhysicsJointStateAPI:angular"
+        ],
+        "properties": {
+          "physxMimicJoint:rotZ:dampingRatio": "0.0",
+          "physxMimicJoint:rotZ:gearing": "-1.0",
+          "physxMimicJoint:rotZ:naturalFrequency": "1000000.0",
+          "physxMimicJoint:rotZ:referenceJoint": [
+            "/Marvin_M6_Robotiq/CosmosFrankaRobotiq_R/Robotiq_2F_85/Joints/finger_joint"
+          ]
+        }
+      },
+      "removed_drive_properties": [
+        "drive:angular:physics:damping",
+        "drive:angular:physics:maxForce",
+        "drive:angular:physics:stiffness"
+      ]
+    },
+    {
+      "joint": "/Marvin_M6_Robotiq/CosmosFrankaRobotiq_R/Robotiq_2F_85/Joints/right_inner_finger_joint",
+      "before": {
+        "schemas": [
+          "IsaacJointAPI",
+          "PhysxJointAPI",
+          "PhysxMimicJointAPI:rotX",
+          "PhysicsDriveAPI:angular",
+          "PhysicsJointStateAPI:angular"
+        ],
+        "properties": {
+          "drive:angular:physics:damping": "0.0",
+          "drive:angular:physics:maxForce": "inf",
+          "drive:angular:physics:stiffness": "0.0",
+          "drive:angular:physics:targetPosition": "0.0",
+          "drive:angular:physics:targetVelocity": "0.0",
+          "drive:angular:physics:type": "force",
+          "physxMimicJoint:rotX:dampingRatio": "0.05000000074505806",
+          "physxMimicJoint:rotX:gearing": "-1.0",
+          "physxMimicJoint:rotX:naturalFrequency": "1000.0",
+          "physxMimicJoint:rotX:referenceJoint": [
+            "/Marvin_M6_Robotiq/CosmosFrankaRobotiq_R/Robotiq_2F_85/Joints/finger_joint"
+          ]
+        }
+      },
+      "after": {
+        "schemas": [
+          "IsaacJointAPI",
+          "PhysxJointAPI",
+          "PhysxMimicJointAPI:rotX",
+          "PhysicsJointStateAPI:angular"
+        ],
+        "properties": {
+          "physxMimicJoint:rotX:dampingRatio": "0.05000000074505806",
+          "physxMimicJoint:rotX:gearing": "-1.0",
+          "physxMimicJoint:rotX:naturalFrequency": "1000.0",
+          "physxMimicJoint:rotX:referenceJoint": [
+            "/Marvin_M6_Robotiq/CosmosFrankaRobotiq_R/Robotiq_2F_85/Joints/finger_joint"
+          ]
+        }
+      },
+      "removed_drive_properties": [
+        "drive:angular:physics:damping",
+        "drive:angular:physics:maxForce",
+        "drive:angular:physics:stiffness",
+        "drive:angular:physics:targetPosition"
+      ]
+    },
+    {
+      "joint": "/Marvin_M6_Robotiq/CosmosFrankaRobotiq_R/Robotiq_2F_85/Joints/right_inner_finger_knuckle_joint",
+      "before": {
+        "schemas": [
+          "MaterialBindingAPI",
+          "IsaacJointAPI",
+          "PhysxJointAPI",
+          "PhysxMimicJointAPI:rotX",
+          "PhysicsDriveAPI:angular",
+          "PhysicsJointStateAPI:angular"
+        ],
+        "properties": {
+          "drive:angular:physics:damping": "0.0",
+          "drive:angular:physics:maxForce": "inf",
+          "drive:angular:physics:stiffness": "0.0",
+          "drive:angular:physics:targetPosition": "0.0",
+          "drive:angular:physics:targetVelocity": "0.0",
+          "drive:angular:physics:type": "force",
+          "physxMimicJoint:rotX:dampingRatio": "0.05000000074505806",
+          "physxMimicJoint:rotX:gearing": "1.0",
+          "physxMimicJoint:rotX:naturalFrequency": "1000.0",
+          "physxMimicJoint:rotX:referenceJoint": [
+            "/Marvin_M6_Robotiq/CosmosFrankaRobotiq_R/Robotiq_2F_85/Joints/finger_joint"
+          ]
+        }
+      },
+      "after": {
+        "schemas": [
+          "MaterialBindingAPI",
+          "IsaacJointAPI",
+          "PhysxJointAPI",
+          "PhysxMimicJointAPI:rotX",
+          "PhysicsJointStateAPI:angular"
+        ],
+        "properties": {
+          "physxMimicJoint:rotX:dampingRatio": "0.05000000074505806",
+          "physxMimicJoint:rotX:gearing": "1.0",
+          "physxMimicJoint:rotX:naturalFrequency": "1000.0",
+          "physxMimicJoint:rotX:referenceJoint": [
+            "/Marvin_M6_Robotiq/CosmosFrankaRobotiq_R/Robotiq_2F_85/Joints/finger_joint"
+          ]
+        }
+      },
+      "removed_drive_properties": [
+        "drive:angular:physics:damping",
+        "drive:angular:physics:stiffness",
+        "drive:angular:physics:targetPosition"
+      ]
+    },
+    {
+      "joint": "/Marvin_M6_Robotiq/CosmosFrankaRobotiq_R/Robotiq_2F_85/Joints/left_inner_finger_knuckle_joint",
+      "before": {
+        "schemas": [
+          "MaterialBindingAPI",
+          "IsaacJointAPI",
+          "PhysxJointAPI",
+          "PhysxMimicJointAPI:rotX",
+          "PhysicsDriveAPI:angular",
+          "PhysicsJointStateAPI:angular"
+        ],
+        "properties": {
+          "drive:angular:physics:damping": "0.0",
+          "drive:angular:physics:maxForce": "inf",
+          "drive:angular:physics:stiffness": "0.0",
+          "drive:angular:physics:targetPosition": "0.0",
+          "drive:angular:physics:targetVelocity": "0.0",
+          "drive:angular:physics:type": "force",
+          "physxMimicJoint:rotX:dampingRatio": "0.05000000074505806",
+          "physxMimicJoint:rotX:gearing": "1.0",
+          "physxMimicJoint:rotX:naturalFrequency": "1000.0",
+          "physxMimicJoint:rotX:referenceJoint": [
+            "/Marvin_M6_Robotiq/CosmosFrankaRobotiq_R/Robotiq_2F_85/Joints/finger_joint"
+          ]
+        }
+      },
+      "after": {
+        "schemas": [
+          "MaterialBindingAPI",
+          "IsaacJointAPI",
+          "PhysxJointAPI",
+          "PhysxMimicJointAPI:rotX",
+          "PhysicsJointStateAPI:angular"
+        ],
+        "properties": {
+          "physxMimicJoint:rotX:dampingRatio": "0.05000000074505806",
+          "physxMimicJoint:rotX:gearing": "1.0",
+          "physxMimicJoint:rotX:naturalFrequency": "1000.0",
+          "physxMimicJoint:rotX:referenceJoint": [
+            "/Marvin_M6_Robotiq/CosmosFrankaRobotiq_R/Robotiq_2F_85/Joints/finger_joint"
+          ]
+        }
+      },
+      "removed_drive_properties": [
+        "drive:angular:physics:damping",
+        "drive:angular:physics:stiffness"
+      ]
+    },
+    {
+      "joint": "/Marvin_M6_Robotiq/CosmosFrankaRobotiq_R/Robotiq_2F_85/Joints/left_inner_finger_joint",
+      "before": {
+        "schemas": [
+          "IsaacJointAPI",
+          "PhysxJointAPI",
+          "PhysxMimicJointAPI:rotX",
+          "PhysicsDriveAPI:angular",
+          "PhysicsJointStateAPI:angular"
+        ],
+        "properties": {
+          "drive:angular:physics:damping": "0.0",
+          "drive:angular:physics:maxForce": "inf",
+          "drive:angular:physics:stiffness": "0.0",
+          "drive:angular:physics:targetPosition": "0.0",
+          "drive:angular:physics:targetVelocity": "0.0",
+          "drive:angular:physics:type": "force",
+          "physxMimicJoint:rotX:dampingRatio": "0.05000000074505806",
+          "physxMimicJoint:rotX:gearing": "1.0",
+          "physxMimicJoint:rotX:naturalFrequency": "1000.0",
+          "physxMimicJoint:rotX:referenceJoint": [
+            "/Marvin_M6_Robotiq/CosmosFrankaRobotiq_R/Robotiq_2F_85/Joints/finger_joint"
+          ]
+        }
+      },
+      "after": {
+        "schemas": [
+          "IsaacJointAPI",
+          "PhysxJointAPI",
+          "PhysxMimicJointAPI:rotX",
+          "PhysicsJointStateAPI:angular"
+        ],
+        "properties": {
+          "physxMimicJoint:rotX:dampingRatio": "0.05000000074505806",
+          "physxMimicJoint:rotX:gearing": "1.0",
+          "physxMimicJoint:rotX:naturalFrequency": "1000.0",
+          "physxMimicJoint:rotX:referenceJoint": [
+            "/Marvin_M6_Robotiq/CosmosFrankaRobotiq_R/Robotiq_2F_85/Joints/finger_joint"
+          ]
+        }
+      },
+      "removed_drive_properties": [
+        "drive:angular:physics:damping",
+        "drive:angular:physics:maxForce",
+        "drive:angular:physics:stiffness",
+        "drive:angular:physics:targetPosition"
+      ]
+    }
+  ],
+  "topology_builder_report": {
+    "source": "/srv/robotics/shared/tianji/仿真用/Marvin_M6_Robotiq.usd",
+    "source_sha256": "7a335f1ad097e8b759a76d3c8d08f1cf24a4400250d558552984d6199be636b2",
+    "output": "/srv/robotics/shared/tianji/仿真用/runs/20260714_095944_binary_trace_xuan/.runner_compatible.7zrzews9.usd",
+    "output_sha256": "1cdced1893e01054192fa6bfc52f752be1c08cf213e741ff17831ecdc8676daf",
+    "namespace_moves": [
+      {
+        "from": "/Marvin_M6_Robotiq/Link7_L/TCP_Link_L/CosmosFrankaRobotiq_L",
+        "to": "/Marvin_M6_Robotiq/CosmosFrankaRobotiq_L"
+      },
+      {
+        "from": "/Marvin_M6_Robotiq/Link7_R/TCP_Link_R/CosmosFrankaRobotiq_R",
+        "to": "/Marvin_M6_Robotiq/CosmosFrankaRobotiq_R"
+      }
+    ],
+    "path_rewrites_after_namespace_editor": {
+      "relationships": 0,
+      "connections": 0
+    },
+    "camera_lens_scale": 1.0,
+    "camera_lens_changes": {
+      "/Marvin_M6_Robotiq/Link7_R/TCP_Link_R/TianjiCamera_1": {
+        "focalLength": {
+          "before": 0.016806799918413162,
+          "after": 0.016806799918413162
+        },
+        "horizontalAperture": {
+          "before": 0.02879999950528145,
+          "after": 0.02879999950528145
+        },
+        "verticalAperture": {
+          "before": 0.02159999869763851,
+          "after": 0.02159999869763851
+        },
+        "horizontalApertureOffset": {
+          "before": 3.6999252188252285e-05,
+          "after": 3.6999252188252285e-05
+        },
+        "verticalApertureOffset": {
+          "before": -0.0003173851000610739,
+          "after": -0.0003173851000610739
+        }
+      },
+      "/Marvin_M6_Robotiq/Link7_L/TCP_Link_L/TianjiCamera_2": {
+        "focalLength": {
+          "before": 0.01673482544720173,
+          "after": 0.01673482544720173
+        },
+        "horizontalAperture": {
+          "before": 0.02879999950528145,
+          "after": 0.02879999950528145
+        },
+        "verticalAperture": {
+          "before": 0.02159999869763851,
+          "after": 0.02159999869763851
+        },
+        "horizontalApertureOffset": {
+          "before": 1.396177594870096e-05,
+          "after": 1.396177594870096e-05
+        },
+        "verticalApertureOffset": {
+          "before": 4.3047682993346825e-05,
+          "after": 4.3047682993346825e-05
+        }
+      },
+      "/Marvin_M6_Robotiq/Link_Base/TianjiCamera_3": {
+        "focalLength": {
+          "before": 0.012995587661862373,
+          "after": 0.012995587661862373
+        },
+        "horizontalAperture": {
+          "before": 0.02800000086426735,
+          "after": 0.02800000086426735
+        },
+        "verticalAperture": {
+          "before": 0.021000001579523087,
+          "after": 0.021000001579523087
+        },
+        "horizontalApertureOffset": {
+          "before": 0.00012093607074348256,
+          "after": 0.00012093607074348256
+        },
+        "verticalApertureOffset": {
+          "before": 0.0002946893800981343,
+          "after": 0.0002946893800981343
+        }
+      }
+    },
+    "normalize_gripper_mimic": false,
+    "gripper_mimic_changes": [],
+    "source_gripper_relative_transforms": {
+      "/Marvin_M6_Robotiq/CosmosFrankaRobotiq_L": [
+        [
+          -1.8526693036329898e-05,
+          0.9999857033622169,
+          -0.005347216840036455,
+          0.0
+        ],
+        [
+          -0.9999999996088763,
+          -1.8414390398391064e-05,
+          2.105130536671461e-05,
+          0.0
+        ],
+        [
+          2.0952538665561868e-05,
+          0.005347217227956105,
+          0.9999857033122567,
+          0.0
+        ],
+        [
+          -2.014272164894762e-06,
+          0.9074987591619287,
+          1.1204906440289657,
+          1.0
+        ]
+      ],
+      "/Marvin_M6_Robotiq/CosmosFrankaRobotiq_R": [
+        [
+          -1.4059538881733394e-05,
+          -0.9999856176989388,
+          -0.005363226417172296,
+          0.0
+        ],
+        [
+          -0.9999999997432756,
+          1.4154642009315685e-05,
+          -1.7694489750543838e-05,
+          0.0
+        ],
+        [
+          1.7770149813049642e-05,
+          0.005363226167019058,
+          -0.999985617641226,
+          0.0
+        ],
+        [
+          -1.4827893135050103e-06,
+          -0.9074985759478316,
+          1.1204852911381877,
+          1.0
+        ]
+      ]
+    },
+    "validation": {
+      "rigid_body_count": 36,
+      "joint_count": 36,
+      "revolute_joint_count": 26,
+      "fixed_joint_count": 10,
+      "camera_count": 3,
+      "camera_paths": [
+        "/Marvin_M6_Robotiq/Link_Base/TianjiCamera_3",
+        "/Marvin_M6_Robotiq/Link7_L/TCP_Link_L/TianjiCamera_2",
+        "/Marvin_M6_Robotiq/Link7_R/TCP_Link_R/TianjiCamera_1"
+      ],
+      "nested_rigid_bodies": [],
+      "invalid_joint_targets": [],
+      "missing_cameras": [],
+      "missing_gripper_roots": [],
+      "lingering_nested_gripper_roots": [],
+      "missing_tcp": [],
+      "errors": [],
+      "ok": true,
+      "camera_world_max_abs_diff": {
+        "/Marvin_M6_Robotiq/Link7_R/TCP_Link_R/TianjiCamera_1": 0.0,
+        "/Marvin_M6_Robotiq/Link7_L/TCP_Link_L/TianjiCamera_2": 0.0,
+        "/Marvin_M6_Robotiq/Link_Base/TianjiCamera_3": 0.0
+      },
+      "gripper_relative_max_abs_diff": {
+        "/Marvin_M6_Robotiq/CosmosFrankaRobotiq_L": 0.0,
+        "/Marvin_M6_Robotiq/CosmosFrankaRobotiq_R": 0.0
+      },
+      "camera_lens_values": {
+        "/Marvin_M6_Robotiq/Link7_R/TCP_Link_R/TianjiCamera_1": {
+          "focalLength": 0.016806799918413162,
+          "horizontalAperture": 0.02879999950528145,
+          "verticalAperture": 0.02159999869763851,
+          "horizontalApertureOffset": 3.6999252188252285e-05,
+          "verticalApertureOffset": -0.0003173851000610739
+        },
+        "/Marvin_M6_Robotiq/Link7_L/TCP_Link_L/TianjiCamera_2": {
+          "focalLength": 0.01673482544720173,
+          "horizontalAperture": 0.02879999950528145,
+          "verticalAperture": 0.02159999869763851,
+          "horizontalApertureOffset": 1.396177594870096e-05,
+          "verticalApertureOffset": 4.3047682993346825e-05
+        },
+        "/Marvin_M6_Robotiq/Link_Base/TianjiCamera_3": {
+          "focalLength": 0.012995587661862373,
+          "horizontalAperture": 0.02800000086426735,
+          "verticalAperture": 0.021000001579523087,
+          "horizontalApertureOffset": 0.00012093607074348256,
+          "verticalApertureOffset": 0.0002946893800981343
+        }
+      },
+      "gripper_mimic": null,
+      "old_valid_gripper_transform_max_abs_diff": {}
+    }
+  },
+  "validation": {
+    "rigid_body_count": 36,
+    "joint_count": 36,
+    "revolute_joint_count": 26,
+    "fixed_joint_count": 10,
+    "camera_count": 3,
+    "camera_paths": [
+      "/Marvin_M6_Robotiq/Link_Base/TianjiCamera_3",
+      "/Marvin_M6_Robotiq/Link7_L/TCP_Link_L/TianjiCamera_2",
+      "/Marvin_M6_Robotiq/Link7_R/TCP_Link_R/TianjiCamera_1"
+    ],
+    "nested_rigid_bodies": [],
+    "invalid_joint_targets": [],
+    "missing_cameras": [],
+    "missing_gripper_roots": [],
+    "lingering_nested_gripper_roots": [],
+    "missing_tcp": [],
+    "errors": [],
+    "ok": true
+  }
+}

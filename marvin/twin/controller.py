@@ -1,0 +1,313 @@
+"""Virtual Marvin controller: speaks the real controller's UDP protocol.
+
+Runs a ~1 kHz loop in its own thread: receives command/channel frames from the
+unmodified vendor SDK on :4729, applies them to a physics adapter (Isaac Sim),
+and streams b'FX'+DCSS state frames back to the client's :4730.
+
+The physics adapter must provide (thread-safe, non-blocking):
+    get_joint_state() -> (pos_deg, vel_deg)   # numpy arrays shaped (2, 7), arms A,B
+    set_joint_target(arm_idx, pos_deg_7)      # position-follow target
+    set_gripper_fraction(arm_idx, fraction)   # 0.0 closed .. 1.0 open (optional)
+"""
+
+import ctypes
+import logging
+import socket
+import struct
+import threading
+import time
+
+import numpy as np
+
+from . import protocol as P
+from .rag_gripper import VirtualRAGGripper
+
+log = logging.getLogger("marvin.twin")
+
+TRAJ_DT = 0.02          # PLN trajectory points are authored at 50 Hz (CAxisSpPln m_ts)
+LOW_SPEED_DEG_S = 0.5   # all-joints threshold for m_LowSpdFlag
+CONTROLLER_VERSION = 100343
+
+
+class _ArmState:
+    def __init__(self):
+        self.cur_state = 0            # 0 idle, 1 position, 2 pvt, 3 torque, 4 release
+        self.err_code = 0
+        self.imp_type = 0
+        self.vel_ratio = 10
+        self.acc_ratio = 10
+        self.joint_cmd = None         # last commanded target (deg, np.array(7))
+        self.joint_k = np.zeros(7, np.float32)
+        self.joint_d = np.zeros(7, np.float32)
+        # trajectory upload/playback
+        self.traj_expected = 0
+        self.traj_points = []         # list of np.array(7) deg
+        self.traj_state = 0           # 0 none, 1 receiving, 2 received, >=3 running
+        self.traj_play_idx = 0.0
+
+
+class VirtualMarvinController:
+    def __init__(self, physics, bind_ip="0.0.0.0", state_hz=1000.0,
+                 gripper_dev_ids=(1, 2), log_commands=True):
+        self.physics = physics
+        self.state_hz = float(state_hz)
+        self.log_commands = log_commands
+        self.arms = [_ArmState(), _ArmState()]
+        self.pad_echo = 0
+        self.serial = 0
+        self.dcss = P.DCSS()
+        self.params = {
+            "VERSION": CONTROLLER_VERSION,
+            "R.A0.BASIC.Dof": 7, "R.A1.BASIC.Dof": 7,
+        }
+        self.grippers = [VirtualRAGGripper(dev_id=gripper_dev_ids[0]),
+                         VirtualRAGGripper(dev_id=gripper_dev_ids[1])]
+        self._ch_out = []             # queued b'CH' reply frames
+        self._client_addr = None      # learned from first received packet
+        self._sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        self._sock.setblocking(False)
+        self._sock.bind((bind_ip, P.UDP_CTRL_PORT))
+        self._stop = threading.Event()
+        self._thread = None
+
+    # ------------------------------------------------------------------ lifecycle
+    def start(self):
+        self._thread = threading.Thread(target=self._spin, name="marvin-twin-ctrl", daemon=True)
+        self._thread.start()
+        log.info("virtual controller listening on UDP :%d (state -> client:%d)",
+                 P.UDP_CTRL_PORT, P.UDP_CLIENT_PORT)
+        return self
+
+    def stop(self):
+        self._stop.set()
+        if self._thread:
+            self._thread.join(timeout=2.0)
+        self._sock.close()
+
+    # ------------------------------------------------------------------ main loop
+    def _spin(self):
+        period = 1.0 / self.state_hz
+        next_t = time.monotonic()
+        while not self._stop.is_set():
+            self._drain_rx()
+            self._tick_trajectories(period)
+            for i, g in enumerate(self.grippers):
+                g.tick(period)
+                if hasattr(self.physics, "set_gripper_fraction"):
+                    self.physics.set_gripper_fraction(i, g.open_fraction)
+            if self._client_addr is not None:
+                self._send_state()
+                while self._ch_out:
+                    self._sock.sendto(self._ch_out.pop(0), (self._client_addr[0], P.UDP_CLIENT_PORT))
+            next_t += period
+            delay = next_t - time.monotonic()
+            if delay > 0:
+                time.sleep(delay)
+            else:                      # fell behind; don't try to catch up in a burst
+                next_t = time.monotonic()
+
+    # ------------------------------------------------------------------ RX
+    def _drain_rx(self):
+        while True:
+            try:
+                buf, addr = self._sock.recvfrom(4096)
+            except BlockingIOError:
+                return
+            except OSError:
+                return
+            if self._client_addr is None:
+                log.info("SDK client connected from %s:%d", *addr)
+            self._client_addr = addr
+            if buf[:2] == b"CH" and len(buf) == P.CHANNEL_FRAME_LEN:
+                self._handle_channel(buf)
+                continue
+            if buf[:2] == b"FY":                     # contrlSDK100343 framing
+                cells = P.parse_command_frame(buf)
+            elif buf[:2] == b"FX":                   # legacy contrlSDK framing
+                cells = P.parse_command_frame_legacy(buf)
+            else:
+                continue
+            if cells is None:
+                log.warning("dropped malformed %s frame (%d bytes)", buf[:2], len(buf))
+                continue
+            for ins, payload in cells:
+                try:
+                    self._apply_cell(ins, payload)
+                except Exception:
+                    log.exception("error applying cell ins=%d", ins)
+
+    # ------------------------------------------------------------------ commands
+    def _apply_cell(self, ins, payload):
+        if ins == P.CMD_RET_REQUES:
+            self.pad_echo = payload[0] if payload else 0
+            return
+        if ins == P.CMD_CFG_OPERATION:
+            self._handle_cfg(payload)
+            return
+        arm_idx = 0 if ins < 200 else 1
+        base = ins - 100 * arm_idx
+        arm = self.arms[arm_idx]
+        name = "AB"[arm_idx]
+
+        if base == P.CMD_TRANS_STATE:
+            state = struct.unpack_from("<i", payload)[0]
+            self._trans_state(arm_idx, state)
+        elif base == P.CMD_SET_JOINT_VA:
+            arm.vel_ratio, arm.acc_ratio = struct.unpack_from("<hh", payload)
+            if self.log_commands:
+                log.info("arm %s vel/acc ratio = %d%%/%d%%", name, arm.vel_ratio, arm.acc_ratio)
+        elif base == P.CMD_SET_JOINT_CMD:
+            # legacy: 7 float32; 100343: int32 serial + 7 float32
+            off = 4 if len(payload) >= 32 else 0
+            joints = np.frombuffer(payload, dtype="<f4", count=7, offset=off).copy()
+            if arm.cur_state in (1, 3):
+                arm.joint_cmd = joints
+                self.physics.set_joint_target(arm_idx, joints)
+                if self.log_commands:
+                    log.info("arm %s joint cmd: %s", name, np.round(joints, 2))
+            else:
+                log.warning("arm %s joint cmd ignored (state=%d)", name, arm.cur_state)
+        elif base == P.CMD_SET_JOINT_KD:
+            vals = np.frombuffer(payload, dtype="<f4", count=14)
+            arm.joint_k, arm.joint_d = vals[:7].copy(), vals[7:].copy()
+            if self.log_commands:
+                log.info("arm %s joint K/D set (accepted; torque physics not emulated)", name)
+        elif base == P.CMD_SET_IMP_TYPE:
+            arm.imp_type = struct.unpack_from("<i", payload)[0]
+            if self.log_commands:
+                log.info("arm %s impedance type = %d", name, arm.imp_type)
+        elif base == P.CMD_INIT_TRAJ:
+            arm.traj_expected = struct.unpack_from("<i", payload)[0]
+            arm.traj_points = []
+            arm.traj_state = 1
+            if self.log_commands:
+                log.info("arm %s trajectory init: %d points expected", name, arm.traj_expected)
+        elif base == P.CMD_SET_TRAJ:
+            _serial = struct.unpack_from("<i", payload)[0]
+            pts = np.frombuffer(payload, dtype="<f4", offset=4)
+            arm.traj_points.extend(pts.reshape(-1, 7).astype(np.float64))
+            if len(arm.traj_points) >= arm.traj_expected > 0:
+                arm.traj_state = 2
+                if self.log_commands:
+                    log.info("arm %s trajectory received: %d points (%.1f s @50Hz)",
+                             name, len(arm.traj_points), len(arm.traj_points) * TRAJ_DT)
+        elif base == P.CMD_RUN_TRAJ:
+            if arm.traj_state == 2 and arm.traj_points:
+                arm.traj_state = 3
+                arm.traj_play_idx = 0.0
+                if self.log_commands:
+                    log.info("arm %s trajectory playback started", name)
+        elif base == P.CMD_STOP_TRAJ:
+            arm.traj_state = 0
+            arm.traj_points = []
+        elif base in (P.CMD_SET_TOOL, P.CMD_SET_CART_KD, P.CMD_SET_ZERO_SP,
+                      P.CMD_SET_FORCE_PIDUL, P.CMD_SET_FORCE_CMD, P.CMD_SET_PVT_CMD,
+                      P.CMD_SET_ESTVEL_STEPS):
+            if self.log_commands:
+                log.info("arm %s cell %d accepted (no-op in twin)", name, base)
+        else:
+            log.warning("unknown cell ins=%d (%d bytes)", ins, len(payload))
+
+    def _trans_state(self, arm_idx, state):
+        arm = self.arms[arm_idx]
+        if state in (1, 3):
+            # entering a follow mode: hold current pose until a command arrives
+            pos_deg, _ = self.physics.get_joint_state()
+            arm.joint_cmd = pos_deg[arm_idx].copy()
+            self.physics.set_joint_target(arm_idx, arm.joint_cmd)
+        arm.cur_state = state
+        if self.log_commands:
+            names = {0: "IDLE(servo off)", 1: "POSITION", 2: "PVT", 3: "TORQUE", 4: "RELEASE"}
+            log.info("arm %s -> state %d %s", "AB"[arm_idx], state, names.get(state, "?"))
+
+    def _handle_cfg(self, payload):
+        parsed = P.parse_cfg_operation(payload)
+        if parsed is None:
+            return
+        name, ptype, pins, value_i, value_f, serial = parsed
+        d = self.dcss
+        d.m_ParaName = name.encode("ascii", "ignore")[:29]
+        d.m_ParaType = ptype
+        d.m_ParaIns = pins
+        d.m_ParaCmdSerial = serial
+        if pins == P.CFG_OP_SET_INT32:
+            self.params[name] = int(value_i)
+            d.m_ParaValueI = int(value_i)
+            if name.startswith("EMCY"):
+                self._trans_state(int(name[4:] or 0), 0)   # soft stop -> idle
+        elif pins == P.CFG_OP_SET_DOUBLE:
+            self.params[name] = float(value_f)
+            d.m_ParaValueF = float(value_f)
+        elif pins == P.CFG_OP_GET_INT32:
+            d.m_ParaValueI = int(self.params.get(name, 0))
+        elif pins == P.CFG_OP_GET_DOUBLE:
+            d.m_ParaValueF = float(self.params.get(name, 0.0))
+        d.m_ParaRetSerial = serial     # finished OK
+        if self.log_commands:
+            log.info("param %s op=%d serial=%d -> i=%d f=%.3f", name, pins, serial,
+                     d.m_ParaValueI, d.m_ParaValueF)
+
+    def _handle_channel(self, buf):
+        req = P.DDSS.from_buffer_copy(buf, 2)
+        arm_idx = 0 if req.m_CH == 1 else 1
+        if req.m_SUB_CH != 1:          # only the CAN/CANFD channel is emulated
+            return
+        reply = self.grippers[arm_idx].handle_frame(bytes(req.m_Data[:req.m_Size]))
+        if reply is None:
+            return
+        out = P.DDSS()
+        out.m_CH = req.m_CH
+        out.m_SUB_CH = req.m_SUB_CH
+        out.m_Serial = req.m_Serial
+        out.m_Size = len(reply)
+        ctypes.memmove(out.m_Data, reply, len(reply))
+        self._ch_out.append(P.build_channel_frame(out))
+
+    # ------------------------------------------------------------------ trajectories
+    def _tick_trajectories(self, dt):
+        for arm_idx, arm in enumerate(self.arms):
+            if arm.traj_state < 3 or not arm.traj_points:
+                continue
+            arm.traj_play_idx += dt / TRAJ_DT
+            idx = int(arm.traj_play_idx)
+            if idx >= len(arm.traj_points):
+                target = arm.traj_points[-1]
+                arm.traj_state = 0
+                if self.log_commands:
+                    log.info("arm %s trajectory playback finished", "AB"[arm_idx])
+            else:
+                target = arm.traj_points[idx]
+            arm.joint_cmd = np.asarray(target, dtype=np.float64)
+            self.physics.set_joint_target(arm_idx, arm.joint_cmd)
+
+    # ------------------------------------------------------------------ TX
+    def _send_state(self):
+        pos_deg, vel_deg = self.physics.get_joint_state()
+        d = self.dcss
+        self.serial = (self.serial + 1) % 1000000
+        for i, arm in enumerate(self.arms):
+            st, out, inn = d.m_State[i], d.m_Out[i], d.m_In[i]
+            st.m_CurState = arm.cur_state
+            st.m_ERRCode = arm.err_code
+            out.m_OutFrameSerial = self.serial
+            out.m_FB_Joint_Pos[:] = pos_deg[i].astype(np.float32)
+            out.m_FB_Joint_Vel[:] = vel_deg[i].astype(np.float32)
+            out.m_FB_Joint_PosE[:] = pos_deg[i].astype(np.float32)
+            if arm.joint_cmd is not None:
+                cmd = np.asarray(arm.joint_cmd, dtype=np.float32)
+                out.m_FB_Joint_Cmd[:] = cmd
+                inn.m_Joint_CMD_Pos[:] = cmd
+            out.m_LowSpdFlag = b"\x01" if np.all(np.abs(vel_deg[i]) < LOW_SPEED_DEG_S) else b"\x00"
+            out.m_TrajState = bytes([min(arm.traj_state, 127)])
+            inn.m_ImpType = arm.imp_type
+            inn.m_Joint_Vel_Ratio = arm.vel_ratio
+            inn.m_Joint_Acc_Ratio = arm.acc_ratio
+            inn.m_Joint_K[:] = arm.joint_k
+            inn.m_Joint_D[:] = arm.joint_d
+            inn.m_InFrameSerial = self.serial
+        d.m_Out[0].m_pad = bytes([self.pad_echo & 0xFF])
+        d.m_Out[1].m_pad = bytes([self.pad_echo & 0xFF])
+        try:
+            self._sock.sendto(P.build_state_frame(d), (self._client_addr[0], P.UDP_CLIENT_PORT))
+        except OSError:
+            pass

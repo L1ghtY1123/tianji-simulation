@@ -1,0 +1,13 @@
+started_at=2026-07-14T10:47:34+08:00
+user=xuan
+source_usd=/srv/robotics/shared/tianji/仿真用/Marvin_M6_Robotiq_RDT2.usd
+source_usd_sha256=11ebd74d0268feeecf5be1344b35dd9a24d936fdd74a6a3d1dd209866c29632b
+runner_usd=/home/xuan/shared/tianji/仿真用/runs/20260714_rdt2_single_master_smoke_env1/runner_compatible.usd
+runner_usd_sha256=816212cee758e1ded7def5b47e89fbef74562c7dbc67286782e59c9a4332cdca
+trace=/srv/robotics/shared/tianji/仿真用/traces/franka_eef_trace_batch10_latest.npz
+trace_sha256=04bd9e8967e5965d62ab1c60f47f16f0953f985f159803e87bcf3574612e9251
+binary_client=/home/xuan/Projects/__runner/cosmos3/tianji_robolab_extension/tianji_robolab/policies/cosmos3/client_tianji_trace_replay_legacy_dls.py
+binary_client_sha256=e541fdc38d7ecf3703664148452a0d63b44bf151d0b180c720ada5c4429d3c1d
+num_envs=1
+video_mode=sensor
+robolab_output=/home/xuan/Projects/RoboLab/output/20260714_rdt2_single_master_smoke_env1

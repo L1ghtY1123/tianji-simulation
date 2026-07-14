@@ -1,0 +1,63 @@
+{
+  "ok": false,
+  "expected_steps": 218,
+  "num_envs": 1,
+  "robolab_output": "/home/xuan/Projects/RoboLab/output/20260714_rdt2_preserve_physics_smoke_env1",
+  "diagnostics_dir": "/home/xuan/shared/tianji/仿真用/runs/20260714_rdt2_preserve_physics_smoke_env1/diagnostics",
+  "run_log": "/home/xuan/shared/tianji/仿真用/runs/20260714_rdt2_preserve_physics_smoke_env1/run.log",
+  "fatal_matches": [
+    {
+      "marker": "python_traceback",
+      "count": 1,
+      "first_line": 432
+    },
+    {
+      "marker": "torch_linalg",
+      "count": 1,
+      "first_line": 464
+    }
+  ],
+  "episode_result_count": 0,
+  "environments": [
+    {
+      "env_id": 0,
+      "task_log": "/home/xuan/Projects/RoboLab/output/20260714_rdt2_preserve_physics_smoke_env1/TianjiBananaInBowlTaskTraceReplay/log_0_env0.json",
+      "diagnostics": "/home/xuan/shared/tianji/仿真用/runs/20260714_rdt2_preserve_physics_smoke_env1/diagnostics/replay.npz",
+      "diagnostic_shapes": {
+        "raw_step": [
+          199
+        ],
+        "trace_idx": [
+          199
+        ],
+        "action": [
+          199,
+          8
+        ],
+        "actual_arm_joint_pos": [
+          199,
+          7
+        ]
+      },
+      "errors": [
+        "missing task log: /home/xuan/Projects/RoboLab/output/20260714_rdt2_preserve_physics_smoke_env1/TianjiBananaInBowlTaskTraceReplay/log_0_env0.json",
+        "replay.npz/raw_step.npy: shape=(199,), expected first dimension 218",
+        "replay.npz/trace_idx.npy: shape=(199,), expected first dimension 218",
+        "replay.npz/action.npy: shape=(199, 8), expected first dimension 218",
+        "replay.npz/actual_arm_joint_pos.npy: shape=(199, 7), expected first dimension 218"
+      ],
+      "ok": false
+    }
+  ],
+  "warnings": [],
+  "errors": [
+    "fatal runner marker 'python_traceback' found 1 time(s)",
+    "fatal runner marker 'torch_linalg' found 1 time(s)",
+    "env 0: missing task log: /home/xuan/Projects/RoboLab/output/20260714_rdt2_preserve_physics_smoke_env1/TianjiBananaInBowlTaskTraceReplay/log_0_env0.json",
+    "env 0: replay.npz/raw_step.npy: shape=(199,), expected first dimension 218",
+    "env 0: replay.npz/trace_idx.npy: shape=(199,), expected first dimension 218",
+    "env 0: replay.npz/action.npy: shape=(199, 8), expected first dimension 218",
+    "env 0: replay.npz/actual_arm_joint_pos.npy: shape=(199, 7), expected first dimension 218",
+    "episode result file is missing: /home/xuan/Projects/RoboLab/output/20260714_rdt2_preserve_physics_smoke_env1/episode_results.jsonl"
+  ]
+}

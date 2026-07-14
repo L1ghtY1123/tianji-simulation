@@ -1,0 +1,150 @@
+{
+  "usd": "/srv/robotics/shared/tianji/Workspace/jason_workspace/jason_isaac/assets/Marvin_M6_Robotiq_jason.usd",
+  "checks": {
+    "left_gripper_payload_composed": {
+      "pass": true,
+      "detail": "/Marvin_M6_Robotiq/gripper_left/Robotiq_2F_85/Joints/finger_joint valid=True drive_stiffness=3.0"
+    },
+    "left_attach_joint": {
+      "pass": true,
+      "detail": "body0=['/Marvin_M6_Robotiq/Link7_L'] body1=['/Marvin_M6_Robotiq/gripper_left/Robotiq_2F_85/base_link'] enabled=True"
+    },
+    "left_mimic_apis": {
+      "pass": true,
+      "detail": "5/5 followers carry PhysxMimicJointAPI"
+    },
+    "right_gripper_payload_composed": {
+      "pass": true,
+      "detail": "/Marvin_M6_Robotiq/gripper_right/Robotiq_2F_85/Joints/finger_joint valid=True drive_stiffness=3.0"
+    },
+    "right_attach_joint": {
+      "pass": true,
+      "detail": "body0=['/Marvin_M6_Robotiq/Link7_R'] body1=['/Marvin_M6_Robotiq/gripper_right/Robotiq_2F_85/base_link'] enabled=True"
+    },
+    "right_mimic_apis": {
+      "pass": true,
+      "detail": "5/5 followers carry PhysxMimicJointAPI"
+    },
+    "single_articulation_26dof": {
+      "pass": true,
+      "detail": "num_dof=26, left master=finger_joint, right master=finger_joint_0"
+    },
+    "left_stays_attached_settle": {
+      "pass": true,
+      "detail": "z_drop=-0.0013 m, drift=0.00 mm / 0.00 deg over 2 s"
+    },
+    "right_stays_attached_settle": {
+      "pass": true,
+      "detail": "z_drop=-0.0013 m, drift=0.00 mm / 0.00 deg over 2 s"
+    },
+    "left_close_tracks": {
+      "pass": true,
+      "detail": "finger_joint=0.700 rad (target 0.7), err=0.000 rad; physical knuckle motion: left=0.700 right=0.000 rad"
+    },
+    "left_mimic_followers_move": {
+      "pass": true,
+      "detail": "followers(rad)={'right_outer_knuckle_joint': 0.7, 'left_inner_finger_joint': -0.7, 'right_inner_finger_joint': 0.7, 'left_inner_finger_knuckle_joint': -0.7, 'right_inner_finger_knuckle_joint': -0.7}"
+    },
+    "right_close_tracks": {
+      "pass": true,
+      "detail": "finger_joint_0=0.700 rad (target 0.7), err=0.000 rad; physical knuckle motion: left=0.000 right=0.700 rad"
+    },
+    "right_mimic_followers_move": {
+      "pass": true,
+      "detail": "followers(rad)={'right_outer_knuckle_joint_0': 0.7, 'left_inner_finger_joint_0': -0.7, 'right_inner_finger_joint_0': 0.7, 'left_inner_finger_knuckle_joint_0': -0.7, 'right_inner_finger_knuckle_joint_0': -0.7}"
+    },
+    "dof_side_mapping": {
+      "pass": true,
+      "detail": "{'finger_joint': 'left', 'finger_joint_0': 'right'} (convention: finger_joint=left, finger_joint_0=right)"
+    },
+    "left_reopens": {
+      "pass": true,
+      "detail": "finger_joint=0.000 rad (target 0.0)"
+    },
+    "right_reopens": {
+      "pass": true,
+      "detail": "finger_joint_0=-0.000 rad (target 0.0)"
+    },
+    "left_gripper_follows_arm": {
+      "pass": true,
+      "detail": "elbow=-0.500 rad, flange moved 15.6 cm, gripper drift 0.00 mm / 0.00 deg"
+    }
+  },
+  "detail": {
+    "articulation_roots": [
+      "/Marvin_M6_Robotiq/root_joint"
+    ],
+    "joint_count": 36,
+    "dof_names": [
+      "Joint1_L",
+      "Joint1_R",
+      "Joint2_L",
+      "Joint2_R",
+      "Joint3_L",
+      "Joint3_R",
+      "Joint4_L",
+      "Joint4_R",
+      "Joint5_L",
+      "Joint5_R",
+      "Joint6_L",
+      "Joint6_R",
+      "Joint7_L",
+      "Joint7_R",
+      "finger_joint",
+      "right_outer_knuckle_joint",
+      "finger_joint_0",
+      "right_outer_knuckle_joint_0",
+      "left_inner_finger_joint",
+      "right_inner_finger_joint",
+      "left_inner_finger_joint_0",
+      "right_inner_finger_joint_0",
+      "left_inner_finger_knuckle_joint",
+      "right_inner_finger_knuckle_joint",
+      "left_inner_finger_knuckle_joint_0",
+      "right_inner_finger_knuckle_joint_0"
+    ],
+    "left_settle": {
+      "z_drop_m": -0.0012694597244262695,
+      "rel_drift_m": 6.032191293271094e-08,
+      "rel_drift_deg": 0.0
+    },
+    "right_settle": {
+      "z_drop_m": -0.0012706518173217773,
+      "rel_drift_m": 6.174244734876431e-08,
+      "rel_drift_deg": 0.0
+    },
+    "closed_state_rad[finger_joint]": {
+      "finger_joint": 0.700001060962677,
+      "right_outer_knuckle_joint": 0.7000018954277039,
+      "left_inner_finger_joint": -0.7000014185905457,
+      "right_inner_finger_joint": 0.7000030279159546,
+      "left_inner_finger_knuckle_joint": -0.7000009417533875,
+      "right_inner_finger_knuckle_joint": -0.7000026106834412
+    },
+    "knuckle_motion_rad[finger_joint]": {
+      "left": 0.7000004914480596,
+      "right": 0.0
+    },
+    "closed_state_rad[finger_joint_0]": {
+      "finger_joint_0": 0.7000049352645874,
+      "right_outer_knuckle_joint_0": 0.700006902217865,
+      "left_inner_finger_joint_0": -0.7000031471252441,
+      "right_inner_finger_joint_0": 0.7000064253807068,
+      "left_inner_finger_knuckle_joint_0": -0.7000040411949158,
+      "right_inner_finger_knuckle_joint_0": -0.7000060081481934
+    },
+    "knuckle_motion_rad[finger_joint_0]": {
+      "left": 0.0,
+      "right": 0.700004411258505
+    },
+    "reopened_state_rad[finger_joint]": 5.401280489536475e-08,
+    "reopened_state_rad[finger_joint_0]": -2.309976920855661e-08,
+    "arm_follow": {
+      "flange_moved_m": 0.15562081589364457,
+      "rel_drift_m": 1.0268952298806972e-07,
+      "rel_drift_deg": 0.0,
+      "elbow_rad": -0.4999922215938568
+    }
+  },
+  "verdict": "PASS"
+}

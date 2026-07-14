@@ -1,0 +1,298 @@
+#usda 1.0
+(
+    customLayerData = {
+        string creator = "URDF USD Converter v0.1.3"
+    }
+    defaultPrim = "tn__MarvinM6SCCS696V40_Base_and_Stand_Asmurdf_mg0c0sHBFJd1"
+    doc = """Generated from Composed Stage of root layer /tmp/tmpcx9jmb8u/Marvin M6-S-CCS-696-V4.0_Base_and_Stand_Asm urdf.usdc
+
+
+Generated from Composed Stage of root layer /tmp/urdf_import_Marvin M6-S-CCS-696-V4.0_Base_and_Stand_Asm urdf_3v14zvnj/usdex_Marvin M6-S-CCS-696-V4.0_Base_and_Stand_Asm urdf/Marvin M6-S-CCS-696-V4.0_Base_and_Stand_Asm urdf.usdc
+
+
+Generated from Composed Stage of root layer /tmp/urdf_import_Marvin M6-S-CCS-696-V4.0_Base_and_Stand_Asm urdf_3v14zvnj/temp_Marvin M6-S-CCS-696-V4.0_Base_and_Stand_Asm urdf/Marvin M6-S-CCS-696-V4.0_Base_and_Stand_Asm urdf.usd
+"""
+    kilogramsPerUnit = 1
+    metersPerUnit = 1
+    upAxis = "Z"
+)
+
+over "tn__MarvinM6SCCS696V40_Base_and_Stand_Asmurdf_mg0c0sHBFJd1" (
+    prepend apiSchemas = ["IsaacRobotAPI"]
+)
+{
+    prepend rel isaac:physics:robotJoints = [
+        </tn__MarvinM6SCCS696V40_Base_and_Stand_Asmurdf_mg0c0sHBFJd1/Physics/Joint_Stand>,
+        </tn__MarvinM6SCCS696V40_Base_and_Stand_Asmurdf_mg0c0sHBFJd1/Physics/Joint0_L>,
+        </tn__MarvinM6SCCS696V40_Base_and_Stand_Asmurdf_mg0c0sHBFJd1/Physics/Joint0_R>,
+        </tn__MarvinM6SCCS696V40_Base_and_Stand_Asmurdf_mg0c0sHBFJd1/Physics/root_joint>,
+        </tn__MarvinM6SCCS696V40_Base_and_Stand_Asmurdf_mg0c0sHBFJd1/Physics/Joint1_L>,
+        </tn__MarvinM6SCCS696V40_Base_and_Stand_Asmurdf_mg0c0sHBFJd1/Physics/Joint2_L>,
+        </tn__MarvinM6SCCS696V40_Base_and_Stand_Asmurdf_mg0c0sHBFJd1/Physics/Joint3_L>,
+        </tn__MarvinM6SCCS696V40_Base_and_Stand_Asmurdf_mg0c0sHBFJd1/Physics/Joint4_L>,
+        </tn__MarvinM6SCCS696V40_Base_and_Stand_Asmurdf_mg0c0sHBFJd1/Physics/Joint5_L>,
+        </tn__MarvinM6SCCS696V40_Base_and_Stand_Asmurdf_mg0c0sHBFJd1/Physics/Joint6_L>,
+        </tn__MarvinM6SCCS696V40_Base_and_Stand_Asmurdf_mg0c0sHBFJd1/Physics/Joint7_L>,
+        </tn__MarvinM6SCCS696V40_Base_and_Stand_Asmurdf_mg0c0sHBFJd1/Physics/JointTCP_L>,
+        </tn__MarvinM6SCCS696V40_Base_and_Stand_Asmurdf_mg0c0sHBFJd1/Physics/Joint1_R>,
+        </tn__MarvinM6SCCS696V40_Base_and_Stand_Asmurdf_mg0c0sHBFJd1/Physics/Joint2_R>,
+        </tn__MarvinM6SCCS696V40_Base_and_Stand_Asmurdf_mg0c0sHBFJd1/Physics/Joint3_R>,
+        </tn__MarvinM6SCCS696V40_Base_and_Stand_Asmurdf_mg0c0sHBFJd1/Physics/Joint4_R>,
+        </tn__MarvinM6SCCS696V40_Base_and_Stand_Asmurdf_mg0c0sHBFJd1/Physics/Joint5_R>,
+        </tn__MarvinM6SCCS696V40_Base_and_Stand_Asmurdf_mg0c0sHBFJd1/Physics/Joint6_R>,
+        </tn__MarvinM6SCCS696V40_Base_and_Stand_Asmurdf_mg0c0sHBFJd1/Physics/Joint7_R>,
+        </tn__MarvinM6SCCS696V40_Base_and_Stand_Asmurdf_mg0c0sHBFJd1/Physics/JointTCP_R>,
+    ]
+    prepend rel isaac:physics:robotLinks = [
+        </tn__MarvinM6SCCS696V40_Base_and_Stand_Asmurdf_mg0c0sHBFJd1/Geometry/Link_Base/Link_Stand>,
+        </tn__MarvinM6SCCS696V40_Base_and_Stand_Asmurdf_mg0c0sHBFJd1/Geometry/Link_Base>,
+        </tn__MarvinM6SCCS696V40_Base_and_Stand_Asmurdf_mg0c0sHBFJd1/Geometry/Link_Base/Link_Stand/Base_L>,
+        </tn__MarvinM6SCCS696V40_Base_and_Stand_Asmurdf_mg0c0sHBFJd1/Geometry/Link_Base/Link_Stand/Base_L/Link1_L>,
+        </tn__MarvinM6SCCS696V40_Base_and_Stand_Asmurdf_mg0c0sHBFJd1/Geometry/Link_Base/Link_Stand/Base_L/Link1_L/Link2_L>,
+        </tn__MarvinM6SCCS696V40_Base_and_Stand_Asmurdf_mg0c0sHBFJd1/Geometry/Link_Base/Link_Stand/Base_L/Link1_L/Link2_L/Link3_L>,
+        </tn__MarvinM6SCCS696V40_Base_and_Stand_Asmurdf_mg0c0sHBFJd1/Geometry/Link_Base/Link_Stand/Base_L/Link1_L/Link2_L/Link3_L/Link4_L>,
+        </tn__MarvinM6SCCS696V40_Base_and_Stand_Asmurdf_mg0c0sHBFJd1/Geometry/Link_Base/Link_Stand/Base_L/Link1_L/Link2_L/Link3_L/Link4_L/Link5_L>,
+        </tn__MarvinM6SCCS696V40_Base_and_Stand_Asmurdf_mg0c0sHBFJd1/Geometry/Link_Base/Link_Stand/Base_L/Link1_L/Link2_L/Link3_L/Link4_L/Link5_L/Link6_L>,
+        </tn__MarvinM6SCCS696V40_Base_and_Stand_Asmurdf_mg0c0sHBFJd1/Geometry/Link_Base/Link_Stand/Base_L/Link1_L/Link2_L/Link3_L/Link4_L/Link5_L/Link6_L/Link7_L>,
+        </tn__MarvinM6SCCS696V40_Base_and_Stand_Asmurdf_mg0c0sHBFJd1/Geometry/Link_Base/Link_Stand/Base_L/Link1_L/Link2_L/Link3_L/Link4_L/Link5_L/Link6_L/Link7_L/TCP_Link_L>,
+        </tn__MarvinM6SCCS696V40_Base_and_Stand_Asmurdf_mg0c0sHBFJd1/Geometry/Link_Base/Link_Stand/Base_R>,
+        </tn__MarvinM6SCCS696V40_Base_and_Stand_Asmurdf_mg0c0sHBFJd1/Geometry/Link_Base/Link_Stand/Base_R/Link1_R>,
+        </tn__MarvinM6SCCS696V40_Base_and_Stand_Asmurdf_mg0c0sHBFJd1/Geometry/Link_Base/Link_Stand/Base_R/Link1_R/Link2_R>,
+        </tn__MarvinM6SCCS696V40_Base_and_Stand_Asmurdf_mg0c0sHBFJd1/Geometry/Link_Base/Link_Stand/Base_R/Link1_R/Link2_R/Link3_R>,
+        </tn__MarvinM6SCCS696V40_Base_and_Stand_Asmurdf_mg0c0sHBFJd1/Geometry/Link_Base/Link_Stand/Base_R/Link1_R/Link2_R/Link3_R/Link4_R>,
+        </tn__MarvinM6SCCS696V40_Base_and_Stand_Asmurdf_mg0c0sHBFJd1/Geometry/Link_Base/Link_Stand/Base_R/Link1_R/Link2_R/Link3_R/Link4_R/Link5_R>,
+        </tn__MarvinM6SCCS696V40_Base_and_Stand_Asmurdf_mg0c0sHBFJd1/Geometry/Link_Base/Link_Stand/Base_R/Link1_R/Link2_R/Link3_R/Link4_R/Link5_R/Link6_R>,
+        </tn__MarvinM6SCCS696V40_Base_and_Stand_Asmurdf_mg0c0sHBFJd1/Geometry/Link_Base/Link_Stand/Base_R/Link1_R/Link2_R/Link3_R/Link4_R/Link5_R/Link6_R/Link7_R>,
+        </tn__MarvinM6SCCS696V40_Base_and_Stand_Asmurdf_mg0c0sHBFJd1/Geometry/Link_Base/Link_Stand/Base_R/Link1_R/Link2_R/Link3_R/Link4_R/Link5_R/Link6_R/Link7_R/TCP_Link_R>,
+    ]
+    token isaac:robotType = "Humanoid"
+
+    over "Geometry"
+    {
+        over "Link_Base" (
+            prepend apiSchemas = ["IsaacLinkAPI"]
+        )
+        {
+            over "Link_Stand" (
+                prepend apiSchemas = ["IsaacLinkAPI"]
+            )
+            {
+                over "Base_L" (
+                    prepend apiSchemas = ["IsaacLinkAPI"]
+                )
+                {
+                    over "Link1_L" (
+                        prepend apiSchemas = ["IsaacLinkAPI"]
+                    )
+                    {
+                        over "Link2_L" (
+                            prepend apiSchemas = ["IsaacLinkAPI"]
+                        )
+                        {
+                            over "Link3_L" (
+                                prepend apiSchemas = ["IsaacLinkAPI"]
+                            )
+                            {
+                                over "Link4_L" (
+                                    prepend apiSchemas = ["IsaacLinkAPI"]
+                                )
+                                {
+                                    over "Link5_L" (
+                                        prepend apiSchemas = ["IsaacLinkAPI"]
+                                    )
+                                    {
+                                        over "Link6_L" (
+                                            prepend apiSchemas = ["IsaacLinkAPI"]
+                                        )
+                                        {
+                                            over "Link7_L" (
+                                                prepend apiSchemas = ["IsaacLinkAPI"]
+                                            )
+                                            {
+                                                over "TCP_Link_L" (
+                                                    prepend apiSchemas = ["IsaacLinkAPI"]
+                                                )
+                                                {
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                over "Base_R" (
+                    prepend apiSchemas = ["IsaacLinkAPI"]
+                )
+                {
+                    over "Link1_R" (
+                        prepend apiSchemas = ["IsaacLinkAPI"]
+                    )
+                    {
+                        over "Link2_R" (
+                            prepend apiSchemas = ["IsaacLinkAPI"]
+                        )
+                        {
+                            over "Link3_R" (
+                                prepend apiSchemas = ["IsaacLinkAPI"]
+                            )
+                            {
+                                over "Link4_R" (
+                                    prepend apiSchemas = ["IsaacLinkAPI"]
+                                )
+                                {
+                                    over "Link5_R" (
+                                        prepend apiSchemas = ["IsaacLinkAPI"]
+                                    )
+                                    {
+                                        over "Link6_R" (
+                                            prepend apiSchemas = ["IsaacLinkAPI"]
+                                        )
+                                        {
+                                            over "Link7_R" (
+                                                prepend apiSchemas = ["IsaacLinkAPI"]
+                                            )
+                                            {
+                                                over "TCP_Link_R" (
+                                                    prepend apiSchemas = ["IsaacLinkAPI"]
+                                                )
+                                                {
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    over "Physics"
+    {
+        over "root_joint" (
+            prepend apiSchemas = ["IsaacJointAPI"]
+        )
+        {
+        }
+
+        over "Joint_Stand" (
+            prepend apiSchemas = ["IsaacJointAPI"]
+        )
+        {
+        }
+
+        over "Joint0_L" (
+            prepend apiSchemas = ["IsaacJointAPI"]
+        )
+        {
+        }
+
+        over "Joint1_L" (
+            prepend apiSchemas = ["IsaacJointAPI"]
+        )
+        {
+        }
+
+        over "Joint2_L" (
+            prepend apiSchemas = ["IsaacJointAPI"]
+        )
+        {
+        }
+
+        over "Joint3_L" (
+            prepend apiSchemas = ["IsaacJointAPI"]
+        )
+        {
+        }
+
+        over "Joint4_L" (
+            prepend apiSchemas = ["IsaacJointAPI"]
+        )
+        {
+        }
+
+        over "Joint5_L" (
+            prepend apiSchemas = ["IsaacJointAPI"]
+        )
+        {
+        }
+
+        over "Joint6_L" (
+            prepend apiSchemas = ["IsaacJointAPI"]
+        )
+        {
+        }
+
+        over "Joint7_L" (
+            prepend apiSchemas = ["IsaacJointAPI"]
+        )
+        {
+        }
+
+        over "JointTCP_L" (
+            prepend apiSchemas = ["IsaacJointAPI"]
+        )
+        {
+        }
+
+        over "Joint0_R" (
+            prepend apiSchemas = ["IsaacJointAPI"]
+        )
+        {
+        }
+
+        over "Joint1_R" (
+            prepend apiSchemas = ["IsaacJointAPI"]
+        )
+        {
+        }
+
+        over "Joint2_R" (
+            prepend apiSchemas = ["IsaacJointAPI"]
+        )
+        {
+        }
+
+        over "Joint3_R" (
+            prepend apiSchemas = ["IsaacJointAPI"]
+        )
+        {
+        }
+
+        over "Joint4_R" (
+            prepend apiSchemas = ["IsaacJointAPI"]
+        )
+        {
+        }
+
+        over "Joint5_R" (
+            prepend apiSchemas = ["IsaacJointAPI"]
+        )
+        {
+        }
+
+        over "Joint6_R" (
+            prepend apiSchemas = ["IsaacJointAPI"]
+        )
+        {
+        }
+
+        over "Joint7_R" (
+            prepend apiSchemas = ["IsaacJointAPI"]
+        )
+        {
+        }
+
+        over "JointTCP_R" (
+            prepend apiSchemas = ["IsaacJointAPI"]
+        )
+        {
+        }
+    }
+}
+
