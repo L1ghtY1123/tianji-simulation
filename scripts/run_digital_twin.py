@@ -54,6 +54,16 @@ parser.add_argument("--physics-hz", type=float, default=120.0, help="[isaacsim] 
 parser.add_argument("--state-hz", type=float, default=1000.0, help="state stream rate to the SDK")
 parser.add_argument("--duration", type=float, default=0.0, help="seconds to run (0 = until closed)")
 parser.add_argument("--quiet", action="store_true", help="do not log every SDK command")
+parser.add_argument("--no-camera-server", action="store_true",
+                    help="[isaacsim] disable the three-camera RGB collection endpoint")
+parser.add_argument("--camera-bind", default="127.0.0.1",
+                    help="[isaacsim] bind address for the RGB collection endpoint")
+parser.add_argument("--camera-port", type=int, default=8765,
+                    help="[isaacsim] port for the RGB collection endpoint (default: 8765)")
+parser.add_argument("--camera-fps", type=float, default=15.0,
+                    help="[isaacsim] published RGB frame-set rate (default: 15)")
+parser.add_argument("--camera-jpeg-quality", type=int, default=90,
+                    help="[isaacsim] RGB JPEG quality, 30..100 (default: 90)")
 args = parser.parse_args()
 
 logging.basicConfig(level=logging.INFO, format="[%(asctime)s] %(name)s: %(message)s",
@@ -91,6 +101,8 @@ def main_mujoco():
 
     if args.env_usd:
         log.warning("--env-usd is isaacsim-only, ignored for the mujoco backend")
+    if not args.no_camera_server:
+        log.warning("Isaac camera server is unavailable with the mujoco backend")
     model, act_ids = build_marvin_model(args.urdf or DEFAULT_URDF, scene=args.scene)
     adapter = PhysicsMailbox()
     controller = VirtualMarvinController(adapter, bind_ip=args.bind_ip,
@@ -115,10 +127,11 @@ def main_isaac():
     from marvin.twin.isaac_bridge import IsaacPhysicsAdapter, run_twin_sim
 
     sim = menv.MarvinEnv(usd_path=args.usd or menv.DEFAULT_USD)
+    environment_usd = None
     if args.env_usd:
         from marvin import scenes
-        used = scenes.reference_environment_usd(sim, args.env_usd)
-        log.info("environment referenced: %s", used)
+        environment_usd = scenes.reference_environment_usd(sim, args.env_usd)
+        log.info("environment referenced: %s", environment_usd)
     if args.scene == "pickplace":
         from marvin import scenes
         scenes.add_pickplace_isaac(sim)
@@ -134,22 +147,44 @@ def main_isaac():
             log.info("finger drives strengthened for grasping (kp 1000)")
         except Exception:
             log.exception("could not strengthen finger drives — grasps may slip")
-    for _ in range(60):     # settle before exposing state
-        sim.step(render=False)
-
-    adapter = IsaacPhysicsAdapter()
-    controller = VirtualMarvinController(adapter, bind_ip=args.bind_ip,
-                                         state_hz=args.state_hz,
-                                         log_commands=not args.quiet).start()
-    banner("isaacsim")
+    camera_source = None
+    controller = None
     try:
+        if not args.no_camera_server:
+            from marvin.twin.isaac_cameras import IsaacCameraSource
+            camera_source = IsaacCameraSource(
+                bind_ip=args.camera_bind,
+                port=args.camera_port,
+                fps=args.camera_fps,
+                jpeg_quality=args.camera_jpeg_quality,
+                usd_path=sim.usd_path,
+                scene=args.scene,
+                environment_usd=environment_usd,
+            )
+            camera_source.start()
+
+        render_every = max(1, int(args.physics_hz / 60.0))
+        for step in range(60):     # settle before exposing state/cameras
+            rendered = (args.gui or camera_source is not None) and step % render_every == 0
+            sim.step(render=rendered)
+            if rendered and camera_source is not None:
+                camera_source.maybe_capture()
+
+        adapter = IsaacPhysicsAdapter()
+        controller = VirtualMarvinController(adapter, bind_ip=args.bind_ip,
+                                             state_hz=args.state_hz,
+                                             log_commands=not args.quiet).start()
+        banner("isaacsim")
         run_twin_sim(sim, robot, adapter, render=args.gui,
                      physics_hz=args.physics_hz, duration=args.duration,
-                     stop_event=threading.Event())
+                     stop_event=threading.Event(), camera_source=camera_source)
     except KeyboardInterrupt:
         pass
     finally:
-        controller.stop()
+        if controller is not None:
+            controller.stop()
+        if camera_source is not None:
+            camera_source.stop()
         sim.close()
 
 

@@ -26,7 +26,7 @@ IsaacPhysicsAdapter = PhysicsMailbox
 
 
 def run_twin_sim(sim, robot, adapter, render=False, physics_hz=120.0,
-                 duration=0.0, stop_event=None):
+                 duration=0.0, stop_event=None, camera_source=None):
     """Real-time-paced sim loop consuming the adapter mailbox. Blocks."""
     dt = 1.0 / physics_hz
     arm_dof_idx = [[robot.dof_index(n) for n in ARM_JOINTS[i]] for i in (0, 1)]
@@ -71,7 +71,10 @@ def run_twin_sim(sim, robot, adapter, render=False, physics_hz=120.0,
                 last_grip[i] = grips[i]
         if cmd:
             robot.set_joint_targets(cmd)
-        sim.step(render=render and steps % render_every == 0)
+        rendered = (render or camera_source is not None) and steps % render_every == 0
+        sim.step(render=rendered)
+        if rendered and camera_source is not None:
+            camera_source.maybe_capture()
         adapter.publish_state(*read_state())
         steps += 1
         next_t += dt

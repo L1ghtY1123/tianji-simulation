@@ -1,0 +1,15 @@
+# The MuJoCo image is intentionally self-contained but does not need the
+# Isaac USDs, local virtualenvs, test output, or git history in its build
+# context.  Keep this allow-list aligned with docker/mujoco/Dockerfile.
+*
+!docker/
+!docker/mujoco/
+!docker/mujoco/Dockerfile
+!docker/mujoco/VERSION
+!marvin/
+!marvin/**
+!scripts/
+!scripts/run_digital_twin.py
+!assets/
+!assets/marvin_urdf/
+!assets/marvin_urdf/**

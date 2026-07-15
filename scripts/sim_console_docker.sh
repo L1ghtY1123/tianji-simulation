@@ -1,33 +1,743 @@
 #!/usr/bin/env bash
-# SIM-ONLY marvin_web console in Docker, for driving the twin while the host
-# console (:8000) drives the REAL robot.
+# Run a SIM-ONLY marvin_web console in Docker while the host console remains
+# available for the real robot.
 #
-# Two properties, both load-bearing:
-#  1. Own network namespace -> own UDP :4730. The vendor SDK hard-binds :4730
-#     for the controller state stream, so one netns = one connection; without
-#     this a second console would interleave both 1 kHz streams and corrupt each.
-#  2. The docker network is --internal: this console can ONLY reach this host.
-#     The real robot (192.168.1.190) is physically unreachable from it, so a
-#     mistyped IP cannot move real hardware.
+# Safety properties (load-bearing):
+#   1. The container has its own network namespace, so the vendor SDK gets an
+#      isolated UDP :4730 state socket.
+#   2. The Docker network is --internal.  The container can reach the host-side
+#      twin at 172.30.0.1, but has no route to the real robot LAN.
+#   3. In Isaac camera mode, its server keeps the safe/default
+#      127.0.0.1:8765 bind.  A managed socat process exposes it only on the
+#      internal bridge address.  MuJoCo/robot-only mode starts no proxy and
+#      never waits for an Isaac service.
 #
-#   sim console UI:            http://172.30.0.2:8000   (from this machine)
-#   IP to type in its top bar: 172.30.0.1               (the twin, always)
-set -euo pipefail
+#   sim console UI:            http://172.30.0.2:8000
+#   robot IP entered in UI:    172.30.0.1 (host Isaac) / 172.30.0.3 (MuJoCo container)
+#   Isaac recorder endpoint:   127.0.0.1:8765 -> 172.30.0.1:8765 (bridge only)
+set -Eeuo pipefail
 
-SDK=/srv/robotics/shared/tianji/TJ_FX_ROBOT_CONTRL_SDK-master
-NET=marvin-sim-net
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
+SIM_ROOT="$(cd -- "$SCRIPT_DIR/.." && pwd -P)"
+WORKSPACE_ROOT="$(cd -- "$SIM_ROOT/.." && pwd -P)"
+readonly SCRIPT_DIR SIM_ROOT WORKSPACE_ROOT
+readonly BASE_ROOT="${TIANJI_BASE_ROOT:-$WORKSPACE_ROOT/tianji_base}"
 
-docker network inspect $NET >/dev/null 2>&1 || \
-  docker network create --internal --subnet 172.30.0.0/24 $NET >/dev/null
+readonly NET="${TIANJI_SIM_DOCKER_NETWORK:-marvin-sim-net}"
+readonly SUBNET="${TIANJI_SIM_SUBNET:-172.30.0.0/24}"
+readonly BRIDGE_IP="${TIANJI_SIM_BRIDGE_IP:-172.30.0.1}"
+readonly CONTAINER_IP="${TIANJI_SIM_CONSOLE_IP:-172.30.0.2}"
+readonly MUJOCO_IP="${TIANJI_MUJOCO_IP:-172.30.0.3}"
+readonly CONTAINER="${TIANJI_SIM_DOCKER_CONTAINER:-marvin-web-sim}"
+readonly IMAGE="${TIANJI_SIM_DOCKER_IMAGE:-python:3.12-slim}"
+RUN_USER="$(id -un)"
+readonly RUN_USER
+readonly WEB_PORT=8000
+readonly CAMERA_PORT=8765
+readonly CAMERA_URL="http://$BRIDGE_IP:$CAMERA_PORT"
+readonly HOST_CAMERA_HEALTH="http://127.0.0.1:$CAMERA_PORT/v1/health"
+readonly PROXY_CAMERA_HEALTH="$CAMERA_URL/v1/health"
+readonly WEB_HEALTH="http://$CONTAINER_IP:$WEB_PORT/api/health"
+readonly SITE_PACKAGES="$BASE_ROOT/.venv-urdf/lib/python3.12/site-packages"
+readonly INSTANCE="${TIANJI_SIM_INSTANCE:-default}"
 
-docker rm -f marvin-web-sim >/dev/null 2>&1 || true
-docker run -d --name marvin-web-sim \
-  --network $NET --ip 172.30.0.2 \
-  -u "$(id -u):$(id -g)" -e HOME=/tmp \
-  -v /srv/robotics/shared/tianji:/srv/robotics/shared/tianji \
-  -w "$SDK" \
-  -e PYTHONPATH="$SDK/.venv-urdf/lib/python3.12/site-packages" \
-  python:3.12-slim \
-  python marvin_web.py --host 0.0.0.0 --port 8000 >/dev/null
+ACTION=start
+BACKEND="${TIANJI_SIM_BACKEND:-isaac}"
+CAMERA_MODE="${TIANJI_SIM_CAMERA_MODE:-auto}"
+ROBOT_IP=""
 
-echo "sim console: http://172.30.0.2:8000 — in its top bar connect to 172.30.0.1 (the sim's fixed IP)"
+RUNTIME_ROOT="${XDG_RUNTIME_DIR:-/tmp}"
+if [[ ! -d "$RUNTIME_ROOT" || ! -w "$RUNTIME_ROOT" ]]; then
+  RUNTIME_ROOT=/tmp
+fi
+if [[ "$INSTANCE" == default ]]; then
+  STATE_DIR="$RUNTIME_ROOT/tianji-sim-console-$(id -u)"
+else
+  STATE_DIR="$RUNTIME_ROOT/tianji-sim-console-$(id -u)-$INSTANCE"
+fi
+readonly STATE_DIR
+readonly PROXY_PID_FILE="$STATE_DIR/camera-proxy.pid"
+readonly PROXY_LOG="$STATE_DIR/camera-proxy.log"
+readonly PROXY_LISTEN="TCP4-LISTEN:$CAMERA_PORT,bind=$BRIDGE_IP,reuseaddr,fork"
+readonly PROXY_TARGET="TCP4:127.0.0.1:$CAMERA_PORT"
+readonly PROXY_WATCHDOG="$SCRIPT_DIR/camera_proxy_watchdog.sh"
+
+readonly CAMERA_WAIT_SECONDS="${TIANJI_CAMERA_WAIT_SECONDS:-30}"
+readonly WEB_WAIT_SECONDS="${TIANJI_WEB_WAIT_SECONDS:-45}"
+readonly WEB_STOP_SECONDS="${TIANJI_WEB_STOP_SECONDS:-150}"
+
+STARTED_PROXY=0
+STARTED_CONTAINER=0
+STARTUP_COMPLETE=0
+
+log() {
+  printf '[sim-console] %s\n' "$*"
+}
+
+warn() {
+  printf '[sim-console] warning: %s\n' "$*" >&2
+}
+
+die() {
+  printf '[sim-console] error: %s\n' "$*" >&2
+  exit 1
+}
+
+usage() {
+  cat <<EOF
+Usage: $(basename "$0") [--backend isaac|mujoco] [--camera-mode isaac|none]
+       $(basename "$0") --stop
+       $(basename "$0") --stop-camera-proxy
+
+With no argument, preserve the collector default: an isolated console for a
+host Isaac twin, with its bridge-only camera proxy.  MuJoCo defaults to a
+robot-only console and does not require an Isaac camera endpoint.
+
+  --backend isaac|mujoco    twin used by this console (default: isaac)
+  --camera-mode isaac|none  camera source; default follows backend
+                            (isaac -> isaac, mujoco -> none)
+  --stop                    stop/remove $CONTAINER and managed camera proxy
+  --stop-camera-proxy       stop only this instance's managed camera proxy
+  --help                    show this help
+
+Examples:
+  $(basename "$0")
+  $(basename "$0") --backend isaac --camera-mode none
+  $(basename "$0") --backend mujoco
+
+Optional environment overrides:
+  TIANJI_BASE_ROOT             tianji_base checkout (default: $BASE_ROOT)
+  TIANJI_SIM_BACKEND           isaac or mujoco
+  TIANJI_SIM_CAMERA_MODE       auto, isaac, or none
+  TIANJI_SIM_ROBOT_IP          IP shown for the twin (advanced override)
+  TIANJI_SIM_DOCKER_IMAGE      Python 3.12 image (default: $IMAGE)
+  TIANJI_SIM_DOCKER_NETWORK    per-user Docker network name
+  TIANJI_SIM_INSTANCE          per-user proxy/lock state key
+  TIANJI_SIM_SUBNET            per-user subnet (default: $SUBNET)
+  TIANJI_SIM_BRIDGE_IP         subnet gateway / host-twin IP
+  TIANJI_SIM_CONSOLE_IP        console container IP
+  TIANJI_MUJOCO_IP             MuJoCo twin container IP
+  TIANJI_CAMERA_WAIT_SECONDS   Isaac camera readiness timeout (default: 30)
+  TIANJI_WEB_WAIT_SECONDS      marvin_web readiness timeout (default: 45)
+  TIANJI_WEB_STOP_SECONDS      graceful recorder shutdown timeout (default: 150)
+EOF
+}
+
+parse_args() {
+  while (($#)); do
+    case "$1" in
+      --backend)
+        (($# >= 2)) || die "--backend requires isaac or mujoco"
+        BACKEND=$2
+        shift 2
+        ;;
+      --backend=*)
+        BACKEND=${1#*=}
+        shift
+        ;;
+      --camera-mode)
+        (($# >= 2)) || die "--camera-mode requires isaac or none"
+        CAMERA_MODE=$2
+        shift 2
+        ;;
+      --camera-mode=*)
+        CAMERA_MODE=${1#*=}
+        shift
+        ;;
+      --stop)
+        ACTION=stop
+        shift
+        ;;
+      --stop-camera-proxy)
+        ACTION=proxy-stop
+        shift
+        ;;
+      --help|-h)
+        ACTION=help
+        shift
+        ;;
+      *)
+        usage >&2
+        die "unknown argument: $1"
+        ;;
+    esac
+  done
+
+  # Stop/help must remain usable even if a start-only environment override is
+  # stale or malformed.
+  if [[ "$ACTION" == stop || "$ACTION" == proxy-stop || "$ACTION" == help ]]; then
+    return 0
+  fi
+
+  [[ "$BACKEND" == isaac || "$BACKEND" == mujoco ]] || \
+    die "backend must be isaac or mujoco (got: $BACKEND)"
+  if [[ "$CAMERA_MODE" == auto ]]; then
+    if [[ "$BACKEND" == isaac ]]; then
+      CAMERA_MODE=isaac
+    else
+      CAMERA_MODE=none
+    fi
+  fi
+  [[ "$CAMERA_MODE" == isaac || "$CAMERA_MODE" == none ]] || \
+    die "camera mode must be auto, isaac, or none (got: $CAMERA_MODE)"
+
+  if [[ "$BACKEND" == mujoco && "$CAMERA_MODE" == isaac ]]; then
+    die "MuJoCo has no calibrated camera endpoint; use --camera-mode none"
+  fi
+  if [[ -n "${TIANJI_SIM_ROBOT_IP:-}" ]]; then
+    ROBOT_IP=$TIANJI_SIM_ROBOT_IP
+  elif [[ "$BACKEND" == mujoco ]]; then
+    ROBOT_IP=$MUJOCO_IP
+  else
+    ROBOT_IP=$BRIDGE_IP
+  fi
+}
+
+require_command() {
+  command -v "$1" >/dev/null 2>&1 || die "required command not found: $1"
+}
+
+json_true() {
+  local key=$1
+  python3 -c 'import json,sys; d=json.load(sys.stdin); raise SystemExit(0 if d.get(sys.argv[1]) is True else 1)' "$key"
+}
+
+curl_json() {
+  curl --noproxy '*' --silent --show-error --fail \
+    --connect-timeout 1 --max-time 2 "$1"
+}
+
+container_exists() {
+  docker container inspect "$CONTAINER" >/dev/null 2>&1
+}
+
+container_running() {
+  [[ "$(docker container inspect --format '{{.State.Running}}' "$CONTAINER" 2>/dev/null || true)" == true ]]
+}
+
+container_managed() {
+  [[ "$(docker container inspect --format '{{index .Config.Labels "tianji.sim-console"}}' \
+      "$CONTAINER" 2>/dev/null || true)" == true ]]
+}
+
+require_managed_container() {
+  if container_exists && ! container_managed; then
+    die "container name $CONTAINER belongs to an unmanaged container; refusing to modify it"
+  fi
+}
+
+managed_proxy_pid() {
+  local pid cmdline pgid
+  [[ -r "$PROXY_PID_FILE" ]] || return 1
+  read -r pid <"$PROXY_PID_FILE" || return 1
+  [[ "$pid" =~ ^[0-9]+$ && -r "/proc/$pid/cmdline" ]] || return 1
+  cmdline="$(tr '\0' ' ' <"/proc/$pid/cmdline")"
+  if [[ "$cmdline" == *"$PROXY_WATCHDOG"* ]]; then
+    [[ "$cmdline" == *"$PROXY_LISTEN"* && "$cmdline" == *"$PROXY_TARGET"* && \
+       "$cmdline" == *"$HOST_CAMERA_HEALTH"* ]] || return 1
+  else
+    # Backward-compatible cleanup for an exact socat process created by the
+    # previous launcher.  A listener without this trusted PID file is refused.
+    [[ "$cmdline" == *socat* && "$cmdline" == *"$PROXY_LISTEN"* && \
+       "$cmdline" == *"$PROXY_TARGET"* ]] || return 1
+  fi
+  pgid="$(ps -o pgid= -p "$pid" 2>/dev/null | tr -d '[:space:]')"
+  [[ "$pgid" == "$pid" ]] || return 1
+  printf '%s\n' "$pid"
+}
+
+exact_orphan_proxy_pid() {
+  local line pid cmdline owner pgid
+  command -v ss >/dev/null 2>&1 || return 1
+  while IFS= read -r line; do
+    [[ "$line" =~ pid=([0-9]+) ]] || continue
+    pid=${BASH_REMATCH[1]}
+    [[ -r "/proc/$pid/cmdline" ]] || continue
+    owner="$(stat -c '%u' "/proc/$pid" 2>/dev/null || true)"
+    [[ "$owner" == "$(id -u)" ]] || continue
+    cmdline="$(tr '\0' ' ' <"/proc/$pid/cmdline")"
+    [[ "$cmdline" == "socat $PROXY_LISTEN $PROXY_TARGET " ]] || continue
+    pgid="$(ps -o pgid= -p "$pid" 2>/dev/null | tr -d '[:space:]')"
+    [[ "$pgid" == "$pid" ]] || continue
+    printf '%s\n' "$pid"
+    return 0
+  done < <(bridge_listener)
+  return 1
+}
+
+terminate_proxy_pid() {
+  local pid=$1 i
+
+  log "stopping camera proxy process group $pid"
+  kill -TERM -- "-$pid" 2>/dev/null || true
+  for ((i = 0; i < 50; i++)); do
+    kill -0 "$pid" 2>/dev/null || break
+    sleep 0.1
+  done
+  if kill -0 "$pid" 2>/dev/null; then
+    warn "camera proxy did not exit after 5 seconds; killing its managed process group"
+    kill -KILL -- "-$pid" 2>/dev/null || true
+  fi
+  rm -f -- "$PROXY_PID_FILE"
+}
+
+stop_proxy() {
+  local pid
+  if pid="$(managed_proxy_pid)"; then
+    terminate_proxy_pid "$pid"
+    return 0
+  fi
+  if [[ -e "$PROXY_PID_FILE" ]]; then
+    warn "removing stale/untrusted proxy PID file without signalling a process"
+    rm -f -- "$PROXY_PID_FILE"
+  fi
+  if pid="$(exact_orphan_proxy_pid)"; then
+    warn "adopting and retiring exact orphan camera proxy process $pid"
+    terminate_proxy_pid "$pid"
+  else
+    log "camera proxy is not running"
+  fi
+}
+
+print_proxy_diagnostics() {
+  local payload
+  printf '%s\n' '--- camera listeners ---' >&2
+  ss -ltnp "sport = :$CAMERA_PORT" >&2 || true
+  printf '%s\n' '--- Isaac camera health (loopback) ---' >&2
+  if payload="$(curl_json "$HOST_CAMERA_HEALTH" 2>&1)"; then
+    printf '%s\n' "$payload" >&2
+  else
+    printf '%s\n' "$payload" >&2
+  fi
+  printf '%s\n' '--- camera proxy log ---' >&2
+  if [[ -s "$PROXY_LOG" ]]; then
+    tail -n 40 "$PROXY_LOG" >&2
+  else
+    printf '%s\n' '(empty)' >&2
+  fi
+}
+
+print_container_diagnostics() {
+  local state
+  printf '%s\n' '--- Docker container state ---' >&2
+  state="$(docker container inspect --format \
+    'status={{.State.Status}} exit={{.State.ExitCode}} error={{.State.Error}}' \
+    "$CONTAINER" 2>/dev/null || true)"
+  printf '%s\n' "${state:-(container absent)}" >&2
+  printf '%s\n' '--- marvin_web container log ---' >&2
+  docker logs --tail 120 "$CONTAINER" >&2 2>/dev/null || true
+  if [[ "$CAMERA_MODE" == isaac ]]; then
+    print_proxy_diagnostics
+  fi
+}
+
+stop_container_gracefully() {
+  if ! container_running; then
+    return 0
+  fi
+  log "stopping $CONTAINER (up to $WEB_STOP_SECONDS seconds for recorder finalization)"
+  if ! docker stop --time "$WEB_STOP_SECONDS" "$CONTAINER" >/dev/null; then
+    warn "docker stop was interrupted or failed; checking container state before removal"
+  fi
+  if container_running; then
+    warn "$CONTAINER is still running; leaving it intact rather than forcing recorder data loss"
+    return 1
+  fi
+}
+
+cleanup_failed_start() {
+  local status=$?
+  if ((status != 0 && STARTUP_COMPLETE == 0)); then
+    warn "startup failed; cleaning up only resources created by this invocation"
+    if ((STARTED_CONTAINER == 1)); then
+      print_container_diagnostics
+      if stop_container_gracefully; then
+        docker rm "$CONTAINER" >/dev/null 2>&1 || true
+      fi
+    fi
+    if ((STARTED_PROXY == 1)); then
+      stop_proxy
+    fi
+  fi
+  return "$status"
+}
+
+ensure_state_dir() {
+  if [[ -L "$STATE_DIR" ]]; then
+    die "refusing symlinked runtime directory: $STATE_DIR"
+  fi
+  mkdir -p -- "$STATE_DIR"
+  [[ -O "$STATE_DIR" ]] || die "runtime directory is not owned by the current user: $STATE_DIR"
+  chmod 700 "$STATE_DIR"
+  exec 9>"$STATE_DIR/lifecycle.lock"
+  flock -n 9 || die "another sim_console_docker.sh invocation is active"
+}
+
+ensure_network() {
+  local driver internal ipam
+  if ! docker network inspect "$NET" >/dev/null 2>&1; then
+    log "creating internal Docker network $NET ($SUBNET, bridge $BRIDGE_IP)"
+    docker network create --driver bridge --internal \
+      --subnet "$SUBNET" --gateway "$BRIDGE_IP" "$NET" >/dev/null
+  fi
+
+  driver="$(docker network inspect --format '{{.Driver}}' "$NET")"
+  internal="$(docker network inspect --format '{{.Internal}}' "$NET")"
+  ipam="$(docker network inspect --format '{{range .IPAM.Config}}{{.Subnet}} {{.Gateway}}{{end}}' "$NET")"
+  [[ "$driver" == bridge ]] || die "network $NET uses driver $driver, expected bridge"
+  [[ "$internal" == true ]] || die "network $NET is not internal; refusing unsafe sim console"
+  [[ "$ipam" == "$SUBNET $BRIDGE_IP" ]] || \
+    die "network $NET has '$ipam', expected '$SUBNET $BRIDGE_IP'"
+}
+
+wait_for_isaac_camera() {
+  local deadline payload last='no response'
+  deadline=$((SECONDS + CAMERA_WAIT_SECONDS))
+  log "waiting for Isaac cameras at $HOST_CAMERA_HEALTH"
+  while ((SECONDS <= deadline)); do
+    if payload="$(curl_json "$HOST_CAMERA_HEALTH" 2>/dev/null)"; then
+      last=$payload
+      if printf '%s' "$payload" | json_true ready 2>/dev/null; then
+        log "Isaac camera source ready: $payload"
+        return 0
+      fi
+    fi
+    sleep 0.5
+  done
+  warn "Isaac camera source did not become ready: $last"
+  print_proxy_diagnostics
+  die "start the unchanged Isaac launch first; its camera server may remain bound to 127.0.0.1:$CAMERA_PORT"
+}
+
+bridge_listener() {
+  ss -H -ltnp "sport = :$CAMERA_PORT" 2>/dev/null | \
+    awk -v endpoint="$BRIDGE_IP:$CAMERA_PORT" '$4 == endpoint {print}'
+}
+
+start_proxy() {
+  local pid payload listener deadline
+  if pid="$(managed_proxy_pid)"; then
+    log "reusing managed camera proxy process group $pid"
+  else
+    if [[ -e "$PROXY_PID_FILE" ]]; then
+      warn "discarding stale/untrusted proxy PID file"
+      rm -f -- "$PROXY_PID_FILE"
+    fi
+    if pid="$(exact_orphan_proxy_pid)"; then
+      warn "retiring exact orphan camera proxy process $pid before restart"
+      terminate_proxy_pid "$pid"
+    fi
+    listener="$(bridge_listener)"
+    if [[ -n "$listener" ]]; then
+      printf '%s\n' "$listener" >&2
+      die "$BRIDGE_IP:$CAMERA_PORT is already owned by an unmanaged listener; refusing to replace it"
+    fi
+
+    : >"$PROXY_LOG"
+    log "proxying Isaac cameras only on $BRIDGE_IP:$CAMERA_PORT"
+    # The long-lived proxy must not inherit the lifecycle lock; otherwise it
+    # would permanently lock out repeat-start and --stop invocations.
+    setsid "$PROXY_WATCHDOG" "$PROXY_LISTEN" "$PROXY_TARGET" \
+      "$HOST_CAMERA_HEALTH" "$PROXY_PID_FILE" 9>&- >>"$PROXY_LOG" 2>&1 &
+    pid=$!
+    printf '%s\n' "$pid" >"$PROXY_PID_FILE"
+    STARTED_PROXY=1
+  fi
+
+  deadline=$((SECONDS + 5))
+  while ((SECONDS <= deadline)); do
+    if ! kill -0 "$pid" 2>/dev/null; then
+      print_proxy_diagnostics
+      die "camera proxy exited during startup"
+    fi
+    if payload="$(curl_json "$PROXY_CAMERA_HEALTH" 2>/dev/null)" && \
+       printf '%s' "$payload" | json_true ready 2>/dev/null; then
+      log "bridge camera proxy ready: $payload"
+      return 0
+    fi
+    sleep 0.2
+  done
+  print_proxy_diagnostics
+  die "camera proxy did not become reachable at $PROXY_CAMERA_HEALTH"
+}
+
+ensure_image() {
+  if docker image inspect "$IMAGE" >/dev/null 2>&1; then
+    log "using cached image $IMAGE"
+  else
+    log "image $IMAGE is not cached; pulling it before joining the internal network"
+    docker pull "$IMAGE"
+  fi
+}
+
+check_base_checkout() {
+  local required
+  [[ -d "$BASE_ROOT" ]] || die "tianji_base not found at $BASE_ROOT (set TIANJI_BASE_ROOT to override)"
+  for required in \
+    "$BASE_ROOT/marvin_web.py" \
+    "$BASE_ROOT/SDK_PYTHON/libMarvinSDK.so" \
+    "$BASE_ROOT/SDK_PYTHON/libKine.so" \
+    "$SITE_PACKAGES"; do
+    [[ -e "$required" ]] || die "required tianji_base dependency missing: $required"
+  done
+  if [[ "$CAMERA_MODE" == isaac ]]; then
+    [[ -e "$BASE_ROOT/marvin_sim_cameras.py" ]] || \
+      die "required Isaac camera client missing: $BASE_ROOT/marvin_sim_cameras.py"
+  fi
+}
+
+check_container_dependencies() {
+  local python_check
+  python_check=$'import flask, fcl, numpy, trimesh, yourdfpy\n'
+  python_check+=$'from PIL import Image\n'
+  python_check+=$'from lerobot.datasets.lerobot_dataset import LeRobotDataset\n'
+  python_check+=$'from SDK_PYTHON.fx_robot import Concise_Marvin_Robot\n'
+  python_check+=$'from SDK_PYTHON.fx_kine import Marvin_Kine\n'
+  if [[ "$CAMERA_MODE" == isaac ]]; then
+    python_check+=$'from marvin_sim_cameras import SimCameraClient\n'
+  fi
+  python_check+=$'print("dependency import check: ok")\n'
+  log "checking mounted Python/vendor dependencies in an offline container"
+  if ! docker run --rm --network none \
+      --user "$(id -u):$(id -g)" \
+      --env HOME=/tmp \
+      --env USER="$RUN_USER" \
+      --env LOGNAME="$RUN_USER" \
+      --env XDG_CACHE_HOME=/tmp/.cache \
+      --env PYTHONDONTWRITEBYTECODE=1 \
+      --env PYTHONPATH="$SITE_PACKAGES" \
+      --volume "$BASE_ROOT:$BASE_ROOT:ro" \
+      --workdir "$BASE_ROOT" \
+      "$IMAGE" \
+      python -c "$python_check"; then
+    die "the $IMAGE runtime is incompatible with $SITE_PACKAGES; see the import error above"
+  fi
+}
+
+validate_running_container() {
+  local ip cmd network_count network_mode configured_backend configured_camera
+  ip="$(docker container inspect --format \
+    "{{with index .NetworkSettings.Networks \"$NET\"}}{{.IPAddress}}{{end}}" \
+    "$CONTAINER" 2>/dev/null || true)"
+  cmd="$(docker container inspect --format '{{json .Config.Cmd}}' "$CONTAINER")"
+  network_count="$(docker container inspect --format '{{len .NetworkSettings.Networks}}' "$CONTAINER")"
+  network_mode="$(docker container inspect --format '{{.HostConfig.NetworkMode}}' "$CONTAINER")"
+  configured_backend="$(docker container inspect --format \
+    '{{index .Config.Labels "tianji.sim-console.backend"}}' "$CONTAINER" 2>/dev/null || true)"
+  configured_camera="$(docker container inspect --format \
+    '{{index .Config.Labels "tianji.sim-console.camera-mode"}}' "$CONTAINER" 2>/dev/null || true)"
+  # Containers created by the first Isaac-only launcher predate these labels.
+  if [[ -z "$configured_backend" && "$cmd" == *"$CAMERA_URL"* ]]; then
+    configured_backend=isaac
+    configured_camera=isaac
+  fi
+  [[ "$ip" == "$CONTAINER_IP" ]] || \
+    die "running $CONTAINER has IP '${ip:-none}', expected $CONTAINER_IP; use --stop before replacing it"
+  [[ "$network_count" == 1 && "$network_mode" == "$NET" ]] || \
+    die "running $CONTAINER is not exclusively attached to $NET; refusing a console with an external route"
+  [[ "$configured_backend" == "$BACKEND" && "$configured_camera" == "$CAMERA_MODE" ]] || \
+    die "running $CONTAINER is backend=$configured_backend/camera=$configured_camera, requested backend=$BACKEND/camera=$CAMERA_MODE; use --stop before switching"
+  [[ "$cmd" == *'--no-cameras'* && "$cmd" == *'--disable-physical-cameras'* ]] || \
+    die "running $CONTAINER does not fully disable physical cameras; use --stop before replacing it"
+  [[ "$cmd" == *'--runtime-mode'* && "$cmd" == *'simulation'* && \
+     "$cmd" == *'--default-robot-ip'* && "$cmd" == *"$ROBOT_IP"* ]] || \
+    die "running $CONTAINER lacks the requested simulation identity/default IP; use --stop before replacing it"
+  if [[ "$CAMERA_MODE" == isaac ]]; then
+    [[ "$cmd" == *"$CAMERA_URL"* ]] || \
+      die "running $CONTAINER lacks the required Isaac camera URL; use --stop before replacing it"
+  elif [[ "$cmd" == *'--record-camera-url'* ]]; then
+    die "running $CONTAINER unexpectedly has a recording camera URL; use --stop before replacing it"
+  fi
+}
+
+start_container() {
+  local -a web_command
+  require_managed_container
+  if container_exists; then
+    if container_running; then
+      log "$CONTAINER is already running; leaving it untouched"
+      validate_running_container
+      return 0
+    fi
+    warn "removing stopped $CONTAINER container"
+    docker logs --tail 40 "$CONTAINER" >&2 2>/dev/null || true
+    docker rm "$CONTAINER" >/dev/null
+  fi
+
+  web_command=(
+    python marvin_web.py --host 0.0.0.0 --port "$WEB_PORT"
+    --no-cameras --disable-physical-cameras
+    --runtime-mode simulation
+    --instance-name "Marvin ${BACKEND^} Sim Console"
+    --default-robot-ip "$ROBOT_IP"
+  )
+  if [[ "$CAMERA_MODE" == isaac ]]; then
+    web_command+=(--record-camera-url "$CAMERA_URL")
+  fi
+
+  log "starting $CONTAINER at $CONTAINER_IP on the internal-only network ($BACKEND, cameras=$CAMERA_MODE)"
+  docker run --detach \
+    --name "$CONTAINER" \
+    --label tianji.sim-console=true \
+    --label "tianji.sim-console.backend=$BACKEND" \
+    --label "tianji.sim-console.camera-mode=$CAMERA_MODE" \
+    --network "$NET" --ip "$CONTAINER_IP" \
+    --user "$(id -u):$(id -g)" \
+    --cap-drop ALL \
+    --stop-timeout "$WEB_STOP_SECONDS" \
+    --env HOME=/tmp \
+    --env USER="$RUN_USER" \
+    --env LOGNAME="$RUN_USER" \
+    --env XDG_CACHE_HOME=/tmp/.cache \
+    --env PYTHONUNBUFFERED=1 \
+    --env PYTHONDONTWRITEBYTECODE=1 \
+    --env PYTHONPATH="$SITE_PACKAGES" \
+    --volume "$BASE_ROOT:$BASE_ROOT" \
+    --workdir "$BASE_ROOT" \
+    "$IMAGE" \
+    "${web_command[@]}" >/dev/null
+  STARTED_CONTAINER=1
+}
+
+wait_for_web() {
+  local deadline payload last='no response'
+  deadline=$((SECONDS + WEB_WAIT_SECONDS))
+  log "waiting for marvin_web at $WEB_HEALTH"
+  while ((SECONDS <= deadline)); do
+    if ! container_running; then
+      warn "$CONTAINER exited before becoming healthy"
+      print_container_diagnostics
+      return 1
+    fi
+    if payload="$(curl_json "$WEB_HEALTH" 2>/dev/null)"; then
+      last=$payload
+      if printf '%s' "$payload" | json_true ok 2>/dev/null; then
+        log "marvin_web ready: $payload"
+        return 0
+      fi
+    fi
+    sleep 0.5
+  done
+  warn "marvin_web health timeout: $last"
+  print_container_diagnostics
+  return 1
+}
+
+show_success() {
+  cat <<EOF
+
+sim console:       http://$CONTAINER_IP:$WEB_PORT
+connect robot to:  $ROBOT_IP  ($BACKEND twin)
+backend:           $BACKEND
+camera mode:       $CAMERA_MODE
+EOF
+  if [[ "$CAMERA_MODE" == isaac ]]; then
+    cat <<EOF
+LeRobot cameras:   $CAMERA_URL  (proxied only on the internal bridge)
+EOF
+  else
+    cat <<EOF
+LeRobot cameras:   disabled (robot-only console; no Isaac health dependency)
+EOF
+  fi
+  cat <<EOF
+stop cleanly with: $SCRIPT_DIR/$(basename "$0") --stop
+
+The Docker network is internal; this container has no route to 192.168.1.190.
+EOF
+}
+
+stop_all() {
+  if container_exists; then
+    require_managed_container
+    if stop_container_gracefully; then
+      log "removing $CONTAINER"
+      docker rm "$CONTAINER" >/dev/null
+    else
+      warn "not removing a still-running container"
+      return 1
+    fi
+  else
+    log "$CONTAINER is not present"
+  fi
+  stop_proxy
+  log "internal network $NET was left in place"
+}
+
+main() {
+  parse_args "$@"
+  case "$ACTION" in
+    start) ;;
+    stop) ;;
+    help)
+      usage
+      return 0
+      ;;
+  esac
+
+  require_command flock
+  [[ "$INSTANCE" =~ ^[A-Za-z0-9][A-Za-z0-9_.-]*$ ]] || \
+    die "TIANJI_SIM_INSTANCE must contain only letters, digits, dot, underscore, or dash"
+  ensure_state_dir
+  if [[ "$ACTION" == proxy-stop ]]; then
+    require_command ss
+    stop_proxy
+    return 0
+  fi
+  require_command docker
+  [[ "$WEB_STOP_SECONDS" =~ ^[0-9]+$ && "$WEB_STOP_SECONDS" -ge 10 ]] || \
+    die "TIANJI_WEB_STOP_SECONDS must be an integer >= 10"
+  if [[ "$ACTION" == stop ]]; then
+    local interrupted=0
+    trap 'interrupted=1; warn "signal received; completing managed cleanup"' INT TERM
+    stop_all
+    trap - INT TERM
+    ((interrupted == 0)) || return 130
+    return 0
+  fi
+
+  require_command python3
+  require_command curl
+  require_command ss
+  if [[ "$CAMERA_MODE" == isaac ]]; then
+    require_command socat
+    require_command setsid
+    [[ -x "$PROXY_WATCHDOG" ]] || \
+      die "camera proxy watchdog is not executable: $PROXY_WATCHDOG"
+  fi
+  [[ "$CAMERA_WAIT_SECONDS" =~ ^[0-9]+$ ]] || die "TIANJI_CAMERA_WAIT_SECONDS must be an integer"
+  [[ "$WEB_WAIT_SECONDS" =~ ^[0-9]+$ ]] || die "TIANJI_WEB_WAIT_SECONDS must be an integer"
+
+  trap cleanup_failed_start EXIT
+  trap 'exit 130' INT
+  trap 'exit 143' TERM
+  check_base_checkout
+  ensure_network
+
+  # Validate before changing camera resources, so requesting a different mode
+  # cannot accidentally break an already-running console.
+  if container_exists && container_running; then
+    require_managed_container
+    validate_running_container
+  fi
+  if [[ "$CAMERA_MODE" == isaac ]]; then
+    wait_for_isaac_camera
+    start_proxy
+  else
+    stop_proxy
+  fi
+
+  if container_exists && container_running; then
+    start_container
+  else
+    ensure_image
+    check_container_dependencies
+    start_container
+  fi
+
+  wait_for_web
+  STARTUP_COMPLETE=1
+  show_success
+}
+
+main "$@"
