@@ -49,9 +49,11 @@ $ISAACSIM_PYTHON_EXE scripts/run_digital_twin.py --gui                     # Isa
 .venv-mj/bin/python  scripts/run_digital_twin.py --backend mujoco --scene pickplace --gui
 
 # 2. start the web console (other terminal)
-cd ~/tianji_base && .venv-urdf/bin/python marvin_web.py                   # → http://127.0.0.1:8000
+cd /srv/robotics/shared/tianji/TJ_FX_ROBOT_CONTRL_SDK-master && \
+  .venv-urdf/bin/python marvin_web.py                                     # → http://127.0.0.1:8000
 
-# 3. in the console's top bar, connect to THIS machine's LAN IP, e.g. 10.0.0.8
+# 3. in the console's top bar, connect to the SIM IP: 192.168.3.4
+#    (this machine's LAN IP — the twin runs HERE; NOT 192.168.1.190, that's the real robot)
 #    then: 运动控制 → 位置模式 → move joints / plan / jog / grippers as usual
 ```
 
@@ -89,18 +91,61 @@ can reach.
 Validation suite (real vendor SDK over UDP, works against either backend):
 
 ```bash
-~/tianji_base/.venv-urdf/bin/python test/test_twin_with_sdk.py --ip 10.0.0.8
+SDK=/srv/robotics/shared/tianji/TJ_FX_ROBOT_CONTRL_SDK-master
+TIANJI_SDK_ROOT=$SDK $SDK/.venv-urdf/bin/python test/test_twin_with_sdk.py --ip 192.168.3.4
 python3 test/test_twin_offline.py        # same suite vs a fake-physics twin, no sim needed
 ```
 
-## Choosing the IP (read this once)
+## Which IP, which console (read this once)
 
-- Use the host's **LAN IP** (e.g. `10.0.0.8`). The SDK **rejects 127.0.0.1**.
-- **Never connect to `192.168.1.190` for sim work** — that's the real robot,
-  and on this machine it can be reachable via Tailscale even off the robot LAN.
+The twin runs on THIS machine, so "the sim's IP" is just an IP of this
+machine — the twin listens on all interfaces (`--bind-ip` to restrict).
+
+| you want to drive | console (browser URL) | IP to type in its top bar |
+|---|---|---|
+| **sim only** (no real robot involved) | host console `http://127.0.0.1:8000` | `192.168.3.4` (this host's LAN IP) |
+| **sim, while the real robot is also in use** | docker sim console `http://172.30.0.2:8000` | **`172.30.0.1`** (the sim's fixed IP, never changes) |
+| **real robot** | host console `http://127.0.0.1:8000` ONLY | `192.168.1.190` |
+
+Rules:
+
+- The SDK **rejects 127.0.0.1** — always use a real (non-loopback) IP, even
+  when console and twin run on the same machine.
+- **NEVER type `192.168.1.190` (real robot) into a console you use for sim.**
+  The real robot is reachable from this machine (even via Tailscale off the
+  robot LAN); every command you meant for the sim would move real hardware.
+  Beware: `marvin_web`'s connect API *defaults* to `192.168.1.190` when no IP
+  is given — always type the sim IP explicitly.
+- One failed connect poisons the console process (its UDP :4730 stays bound)
+  — **restart `marvin_web` before retrying**, don't just click connect again.
 - To run scripts 100% untouched (hard-coded robot IP), alias it locally — but
   only while the real robot is unreachable:
   `sudo ip link add marvin0 type dummy && sudo ip addr add 192.168.1.190/32 dev marvin0 && sudo ip link set marvin0 up`
+
+### Real robot AND sim at the same time
+
+Two consoles are required. The SDK hard-binds local UDP :4730 for the
+controller state stream, so one network namespace = one connection — a second
+console in the same netns would interleave both controllers' 1 kHz streams
+and corrupt each. Start the sim's console in Docker:
+
+```bash
+scripts/sim_console_docker.sh
+```
+
+- **sim console** → open `http://172.30.0.2:8000`, connect to **`172.30.0.1`**
+- **real-robot console** → run `marvin_web.py` on the host as usual, open
+  `http://127.0.0.1:8000`, connect to `192.168.1.190`
+
+The docker sim console lives on an `--internal` docker network
+(`marvin-sim-net`, subnet `172.30.0.0/24`): `172.30.0.1` is this host as seen
+from inside it (a fixed alias for the twin), and the container has **no route
+to the robot LAN at all** — typing `192.168.1.190` into the sim console fails
+with network-unreachable instead of moving real hardware. That is the point:
+the sim console physically cannot touch the real robot, so keep the roles as
+listed and never drive the real robot from it. (Browser on another machine?
+`172.30.0.2` is only reachable from this host — tunnel with
+`ssh -L 8001:172.30.0.2:8000 <this-host>` and open `http://127.0.0.1:8001`.)
 
 ## What the twin emulates
 
@@ -207,6 +252,7 @@ _archive/                   parked experiments, gitignored — not referenced
 | symptom | cause / fix |
 |---|---|
 | `cannot bind UDP :4729` | another twin is running: `pgrep -af run_digital_twin` |
+| docker sim console 连接失败 at `172.30.0.1` | twin not running (`pgrep -af run_digital_twin`), or the console poisoned its :4730 on a failed attempt — start a twin, then rerun `scripts/sim_console_docker.sh` |
 | console 连接失败 mentioning 端口占用 | that client process already used :4730 once — restart it (rule 2 above) |
 | console connected but frozen | its twin died; start a twin, then click any mode button (rule 3) |
 | `marvin_web` says 8000 已被占用 | an instance is already running: `ss -tlnp \| grep 8000` |
