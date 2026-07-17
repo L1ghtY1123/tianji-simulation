@@ -17,12 +17,16 @@ readonly VERSION
 readonly DEFAULT_IMAGE="tianji-mujoco-twin:${VERSION}-cpu"
 readonly IMAGE="${TIANJI_MUJOCO_IMAGE:-$DEFAULT_IMAGE}"
 readonly STOP_SECONDS="${TIANJI_MUJOCO_STOP_SECONDS:-20}"
+OWNER_UID="$(id -u)"
+readonly OWNER_UID
 
 ACTION=run
 GUI=0
 DETACH=0
 BUILD=0
 SCENE=pickplace
+GPU_MODE="${TIANJI_MUJOCO_GPU:-auto}"
+LIVE_SOURCE="${TIANJI_MUJOCO_LIVE_SOURCE:-1}"
 EXTRA_ARGS=()
 
 log() {
@@ -40,16 +44,20 @@ die() {
 
 usage() {
   cat <<EOF
-Usage: $(basename "$0") [--gui|--headless] [--scene none|pickplace] [--detach]
+Usage: $(basename "$0") [--gui|--headless] [--gpu auto|nvidia|dri|none]
+       [--scene none|pickplace] [--detach]
        $(basename "$0") --build [other run options]
        $(basename "$0") --build-only
        $(basename "$0") --stop
 
-Default: run the pickplace MuJoCo twin headless in the foreground.  Ctrl-C is
-forwarded and the virtual controller closes UDP :4729 cleanly.
+Default: run the pickplace MuJoCo twin headless in the foreground, with live
+source mounted from this checkout.  Ctrl-C is forwarded and the virtual
+controller closes UDP :4729 cleanly.
 
-  --gui                  open the MuJoCo GLFW viewer through host X11
+  --gui                  open the MuJoCo GLFW viewer through host X11/XWayland
   --headless             no viewer (default)
+  --gpu MODE             auto, nvidia, dri, or none (default: $GPU_MODE)
+                         auto prefers the NVIDIA container runtime, then DRI
   --scene NAME           none or pickplace (default: pickplace)
   --detach               run in the background
   --build                rebuild $IMAGE before running
@@ -61,6 +69,14 @@ forwarded and the virtual controller closes UDP :4729 cleanly.
 The twin is $TWIN_IP on the internal Docker network.  Pair it with:
   scripts/sim_console_docker.sh --backend mujoco
 
+Local visible development (physics keeps running after this shell returns):
+  $(basename "$0") --gui --detach
+
+Python/assets under $SIM_ROOT are mounted live by default, so editing them does
+not require an image rebuild.  Rebuild only after changing Dockerfile or Python
+dependencies.  Set TIANJI_MUJOCO_LIVE_SOURCE=0 to run the source baked into the
+image instead.
+
 Deployment override:
   TIANJI_MUJOCO_IMAGE=registry.example/tianji/mujoco-twin:TAG $(basename "$0")
 EOF
@@ -71,6 +87,12 @@ parse_args() {
     case "$1" in
       --gui) GUI=1; shift ;;
       --headless) GUI=0; shift ;;
+      --gpu)
+        (($# >= 2)) || die "--gpu requires auto, nvidia, dri, or none"
+        GPU_MODE=$2
+        shift 2
+        ;;
+      --gpu=*) GPU_MODE=${1#*=}; shift ;;
       --detach) DETACH=1; shift ;;
       --build) BUILD=1; shift ;;
       --build-only) ACTION=build-only; BUILD=1; shift ;;
@@ -96,6 +118,53 @@ parse_args() {
   fi
 }
 
+nvidia_runtime_available() {
+  command -v nvidia-smi >/dev/null 2>&1 && \
+    nvidia-smi -L >/dev/null 2>&1 && \
+    docker info --format '{{json .Runtimes}}' 2>/dev/null | grep -q '"nvidia"'
+}
+
+configure_gpu() {
+  local array_name=$1 selected=$GPU_MODE device_gid
+  local -n args_ref="$array_name"
+
+  if [[ "$selected" == auto ]]; then
+    if nvidia_runtime_available; then
+      selected=nvidia
+    elif [[ -d /dev/dri ]]; then
+      selected=dri
+    else
+      selected=none
+    fi
+  fi
+
+  case "$selected" in
+    nvidia)
+      nvidia_runtime_available || \
+        die "NVIDIA GPU requested, but nvidia-smi or Docker's nvidia runtime is unavailable"
+      args_ref+=(
+        --gpus "${TIANJI_MUJOCO_GPUS:-all}"
+        --env "NVIDIA_DRIVER_CAPABILITIES=${TIANJI_NVIDIA_DRIVER_CAPABILITIES:-graphics,display,utility,compute}"
+      )
+      log "GPU passthrough: NVIDIA (${TIANJI_MUJOCO_GPUS:-all})"
+      ;;
+    dri)
+      [[ -d /dev/dri ]] || die "DRI GPU requested, but /dev/dri is unavailable"
+      args_ref+=(--device /dev/dri)
+      while IFS= read -r device_gid; do
+        [[ -n "$device_gid" ]] && args_ref+=(--group-add "$device_gid")
+      done < <(find /dev/dri -maxdepth 1 -type c -printf '%G\n' | sort -u)
+      log "GPU passthrough: DRI"
+      ;;
+    none)
+      log "GPU passthrough: disabled by request"
+      ;;
+    *)
+      die "GPU mode must be auto, nvidia, dri, or none (got: $GPU_MODE)"
+      ;;
+  esac
+}
+
 container_exists() {
   docker container inspect "$CONTAINER" >/dev/null 2>&1
 }
@@ -105,13 +174,16 @@ container_running() {
 }
 
 container_managed() {
-  [[ "$(docker container inspect --format '{{index .Config.Labels "tianji.mujoco-twin"}}' \
-      "$CONTAINER" 2>/dev/null || true)" == true ]]
+  local labels
+  labels="$(docker container inspect --format \
+    '{{index .Config.Labels "tianji.mujoco-twin"}} {{index .Config.Labels "tianji.mujoco-twin.owner-uid"}}' \
+    "$CONTAINER" 2>/dev/null || true)"
+  [[ "$labels" == "true $OWNER_UID" ]]
 }
 
 require_managed_container() {
   if container_exists && ! container_managed; then
-    die "container name $CONTAINER belongs to an unmanaged container; refusing to modify it"
+    die "container name $CONTAINER is unmanaged or belongs to another owner; refusing to modify it"
   fi
 }
 
@@ -156,7 +228,7 @@ stop_managed() {
   fi
   if container_running; then
     log "stopping $CONTAINER (timeout ${STOP_SECONDS}s)"
-    if ! docker stop --time "$STOP_SECONDS" "$CONTAINER" >/dev/null; then
+    if ! docker stop --timeout "$STOP_SECONDS" "$CONTAINER" >/dev/null; then
       warn "docker stop failed or was interrupted"
     fi
   fi
@@ -164,13 +236,17 @@ stop_managed() {
     if container_running; then
       die "$CONTAINER is still running; refusing to force-kill it"
     fi
-    docker rm "$CONTAINER" >/dev/null
+    # Detached twins use `docker run --rm`, so the daemon may auto-remove the
+    # container between the inspect above and this explicit cleanup.
+    if ! docker rm "$CONTAINER" >/dev/null 2>&1 && container_exists; then
+      die "failed to remove stopped container $CONTAINER"
+    fi
   fi
 }
 
 run_twin() {
   local -a docker_args twin_args
-  local run_pid=0 status=0 device_group
+  local run_pid=0 status=0
   require_managed_container
   if container_exists; then
     if container_running; then
@@ -182,6 +258,7 @@ run_twin() {
   docker_args=(
     --name "$CONTAINER"
     --label tianji.mujoco-twin=true
+    --label "tianji.mujoco-twin.owner-uid=$OWNER_UID"
     --network "$NET" --ip "$TWIN_IP"
     --user "$(id -u):$(id -g)"
     --cap-drop ALL
@@ -191,6 +268,20 @@ run_twin() {
   )
   twin_args=(--bind-ip 0.0.0.0 --scene "$SCENE")
 
+  configure_gpu docker_args
+
+  if [[ "$LIVE_SOURCE" == 1 ]]; then
+    docker_args+=(
+      --label tianji.mujoco-twin.source=live
+      --volume "$SIM_ROOT:$SIM_ROOT:ro"
+      --workdir "$SIM_ROOT"
+    )
+    log "source: live mount from $SIM_ROOT (Python edits need no rebuild)"
+  else
+    docker_args+=(--label tianji.mujoco-twin.source=image)
+    log "source: image-baked copy"
+  fi
+
   if ((GUI == 1)); then
     [[ -n "${DISPLAY:-}" ]] || die "--gui requires DISPLAY"
     [[ -d /tmp/.X11-unix ]] || die "--gui requires /tmp/.X11-unix"
@@ -199,12 +290,6 @@ run_twin() {
     if [[ -n "${XAUTHORITY:-}" && -f "$XAUTHORITY" ]]; then
       docker_args+=(--env XAUTHORITY=/tmp/tianji-xauthority \
         --volume "$XAUTHORITY:/tmp/tianji-xauthority:ro")
-    fi
-    if [[ -d /dev/dri ]]; then
-      docker_args+=(--device /dev/dri)
-      for device_group in $(find /dev/dri -maxdepth 1 -type c -printf '%G\n' | sort -u); do
-        docker_args+=(--group-add "$device_group")
-      done
     fi
     twin_args+=(--gui)
   fi
@@ -246,6 +331,11 @@ main() {
   command -v docker >/dev/null 2>&1 || die "required command not found: docker"
   [[ "$STOP_SECONDS" =~ ^[0-9]+$ && "$STOP_SECONDS" -ge 5 ]] || \
     die "TIANJI_MUJOCO_STOP_SECONDS must be an integer >= 5"
+  [[ "$LIVE_SOURCE" == 0 || "$LIVE_SOURCE" == 1 ]] || \
+    die "TIANJI_MUJOCO_LIVE_SOURCE must be 0 or 1"
+  [[ "$GPU_MODE" == auto || "$GPU_MODE" == nvidia || "$GPU_MODE" == dri || \
+     "$GPU_MODE" == none ]] || \
+    die "GPU mode must be auto, nvidia, dri, or none (got: $GPU_MODE)"
   if [[ "$ACTION" == stop ]]; then
     stop_managed
     return 0

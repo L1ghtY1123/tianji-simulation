@@ -48,7 +48,7 @@ against the live copy without touching the snapshot.
 |---|---|---|---|---|
 | Isaac collection | `scripts/run_isaac_twin.sh` | `scripts/sim_console_docker.sh` | `172.30.0.1` | three Isaac RGB streams |
 | Isaac robot-only | `scripts/run_isaac_twin.sh --no-camera-server` | `scripts/sim_console_docker.sh --backend isaac --camera-mode none` | `172.30.0.1` | disabled |
-| MuJoCo isolated | `scripts/run_mujoco_docker.sh --detach` | `scripts/sim_console_docker.sh --backend mujoco` | `172.30.0.3` | disabled |
+| MuJoCo visible/isolated | `scripts/run_mujoco_docker.sh --gui --detach` | `scripts/sim_console_docker.sh --backend mujoco` | `172.30.0.3` | disabled |
 
 The backend and camera mode are deliberately separate.  The unchanged/default
 console command remains the Isaac collector path and checks camera health before
@@ -58,12 +58,19 @@ has no calibrated data-collection cameras, so `--backend mujoco --camera-mode
 isaac` is rejected rather than silently recording mismatched images.
 
 `sim_console_docker.sh` is the live-development path: it mounts the neighboring
-`tianji_base` checkout and its prepared virtual environment so Web/Python edits
-are visible immediately. For a source-independent deployment on another
-computer, load `tianji-base-console:0.1.0-cpu` from the SSH image store and use
-`tianji_base/scripts/base_console_docker.sh --mode external` on the same internal
-network. The former optimizes iteration; the latter is the versioned portable
-artifact.
+`tianji_base` checkout so Web/Python edits are visible immediately, while the
+full `tianji-base-console:<version>-cpu` image supplies the Python, native system,
+and LeRobot dependencies. No host `.venv-urdf` is required. For a
+source-independent deployment on another computer, load the same versioned image
+from the SSH image store and run the base console launcher in `--mode external`
+on the same internal network. The former optimizes iteration; the latter runs the
+versioned application snapshot baked into the portable image.
+
+On the shared workstation, first read the Chinese
+[`多人操作手册`](docs/MULTI_USER.md) or its offline
+[`HTML version`](docs/SHARED_WORKSTATION_ZH.html), then source
+`scripts/sim_user_profile.sh` in every twin/console terminal. The bare defaults
+are only for a single-user host.
 
 ## Quickstart: Isaac collection
 
@@ -86,28 +93,36 @@ scripts/sim_console_docker.sh --stop
 ```
 
 `run_isaac_twin.sh` keeps Isaac on the host and accepts extra twin flags after
-its standard `--gui --backend isaac --scene pickplace` arguments.  Set
-`ISAACSIM_PYTHON_EXE` on machines where Isaac is installed at another path.
+its standard `--gui --backend isaac --scene pickplace` arguments. In a named
+shared-workstation profile, its assigned bind IP and camera port are
+authoritative. Set `ISAACSIM_PYTHON_EXE` on machines where Isaac is installed at
+another path.
 
 ## Quickstart: isolated MuJoCo
 
 ```bash
-# Builds tianji-mujoco-twin:0.1.0-cpu on first use and starts it at 172.30.0.3.
-scripts/run_mujoco_docker.sh --detach                  # headless
-# scripts/run_mujoco_docker.sh --gui                   # foreground X11 viewer
+# Builds tianji-mujoco-twin:0.1.0-cpu on first use, starts physics at
+# 172.30.0.3, and opens the native GPU-accelerated MuJoCo viewer.
+scripts/run_mujoco_docker.sh --gui --detach
 
 # Start a robot-only console. There is no Isaac camera readiness check/proxy.
 scripts/sim_console_docker.sh --backend mujoco
 
 # In http://172.30.0.2:8000, connect to 172.30.0.3.
+# If Chrome reports WebGL unavailable, open it with the sibling helper:
+../tianji_base/scripts/open_web_gpu.sh http://172.30.0.2:8000
 
 scripts/sim_console_docker.sh --stop
 scripts/run_mujoco_docker.sh --stop
 ```
 
-The MuJoCo image is built by `docker/mujoco/Dockerfile` from the vendored URDF
-and meshes, so it does not mount or depend on `tianji_base`.  It joins the same
-internal-only bridge as the console but uses its own IP/network namespace:
+The MuJoCo image supplies the pinned Python, MuJoCo, GL, and system dependency
+environment. For development, the launcher mounts the current
+`tianji-simulation` checkout read-only by default, so edits to twin Python,
+URDF, meshes, and scene assets need only a twin restart, not an image rebuild.
+Set `TIANJI_MUJOCO_LIVE_SOURCE=0` to deliberately test the application snapshot
+baked into the image. The twin does not mount or depend on `tianji_base`. It
+joins the same internal-only bridge as the console but uses its own IP/network namespace:
 controller commands enter `172.30.0.3:4729/udp`, and state returns to the SDK
 client at `172.30.0.2:4730/udp`.  No UDP port is published on the host and the
 container has no route to the real robot LAN.  `Ctrl-C` cleanly stops a
@@ -129,10 +144,12 @@ bash ../tianji_base/scripts/console_image_bundle.sh push-ssh \
 bash ../tianji_base/scripts/console_image_bundle.sh pull-ssh \
   root@95.169.4.84:/srv/tianji-images/mujoco/tianji-mujoco-twin_0.1.0-cpu.tar.zst
 
-scripts/run_mujoco_docker.sh --detach
+scripts/run_mujoco_docker.sh --gui --detach
 ```
 
-If the server is later replaced by an OCI registry, set `TIANJI_MUJOCO_IMAGE`
+The SSH location is a checksum-verified file store, not an OCI registry; an
+administrator must provision the directory and SSH credentials. If the server
+is later replaced by an OCI registry, set `TIANJI_MUJOCO_IMAGE`
 to that registry tag.  The launcher automatically `docker pull`s a missing
 non-local image.
 
@@ -149,30 +166,15 @@ provides the calibrated camera endpoint used by the Isaac collector.
 
 ### Multiple developers on one Docker host
 
-Container names and subnets are global in one Docker daemon.  Different Unix
-users already get separate proxy PID/lock directories; developers sharing one
-Unix account must also set `TIANJI_SIM_INSTANCE`.  Give each isolated stack a
-non-overlapping subnet and unique container names, and use the same network/IP
-variables for both launchers:
+Use the fixed allocations and sourced profiles in the Chinese
+[`多人操作手册`](docs/MULTI_USER.md). It covers concurrent per-user MuJoCo
+and Isaac stacks, unique camera ports, separate writable checkouts/data, remote
+access, cleanup, and the single-operator/read-only-viewer policy for the physical
+robot. Start every simulation terminal with:
 
 ```bash
-export TIANJI_SIM_INSTANCE=alice
-export TIANJI_SIM_DOCKER_NETWORK=marvin-sim-alice
-export TIANJI_SIM_SUBNET=172.31.10.0/24
-export TIANJI_SIM_BRIDGE_IP=172.31.10.1
-export TIANJI_SIM_CONSOLE_IP=172.31.10.2
-export TIANJI_MUJOCO_IP=172.31.10.3
-export TIANJI_SIM_DOCKER_CONTAINER=marvin-web-sim-alice
-export TIANJI_MUJOCO_CONTAINER=marvin-mujoco-alice
-
-scripts/run_mujoco_docker.sh --detach
-scripts/sim_console_docker.sh --backend mujoco
+source scripts/sim_user_profile.sh
 ```
-
-Each pair then has an independent SDK :4730 socket and cannot route to the
-real-robot LAN.  A host Isaac process still owns the host's :4729, so do not run
-multiple host Isaac twins; use isolated MuJoCo stacks for concurrent simulator
-developers.
 
 Twin flags: `--backend isaacsim|isaac|mujoco`, `--scene none|pickplace` (default
 none = robot only), `--env-usd <path>` (isaac: reference an NVIDIA-provided
@@ -397,15 +399,16 @@ _archive/                   parked experiments, gitignored — not referenced
 | symptom | cause / fix |
 |---|---|
 | `cannot bind UDP :4729` | another twin is running: `pgrep -af run_digital_twin` |
-| docker sim console 连接失败 at `172.30.0.1` | host Isaac/MuJoCo twin not running (`pgrep -af run_digital_twin`); start the twin and retry. If an **old deployed image** reports 端口占用, restart/upgrade that Console |
-| docker sim console 连接失败 at `172.30.0.3` | isolated MuJoCo twin not running: `docker ps --filter name=marvin-mujoco-twin`; start `scripts/run_mujoco_docker.sh --detach` |
+| docker sim console 连接失败 at the assigned Isaac `.1` address | host Isaac twin not running (`pgrep -af run_digital_twin`); source the profile, start the twin, and retry. If an **old deployed image** reports 端口占用, restart/upgrade that Console |
+| docker sim console 连接失败 at the assigned MuJoCo `.3` address | isolated MuJoCo twin not running: source the profile and run `scripts/run_mujoco_docker.sh --gui --detach` |
 | current Console reports 端口占用 after release | unexpected with the current lifecycle fix; inspect for another SDK process on :4730. Restart is only the fallback for an old deployed image |
 | console connected but frozen | its twin died; start a twin, then click any mode button (rule 3) |
 | `marvin_web` says 8000 已被占用 | an instance is already running: `ss -tlnp \| grep 8000` |
-| recorder says Isaac cameras are unavailable | collection requires `--backend isaac` with camera mode `isaac`; start the Isaac twin without `--no-camera-server`, then check `http://127.0.0.1:8765/v1/health` |
-| `172.30.0.1:8765` listens after Isaac exits | current launchers retire the proxy automatically (watchdog + Isaac EXIT cleanup). For a legacy orphan, run `scripts/sim_console_docker.sh --stop-camera-proxy` |
+| recorder says Isaac cameras are unavailable | collection requires `--backend isaac` with camera mode `isaac`; start the Isaac twin without `--no-camera-server`, then check `http://127.0.0.1:${TIANJI_ISAAC_CAMERA_PORT:-8765}/v1/health` |
+| the assigned bridge camera port listens after Isaac exits | current launchers retire the proxy automatically (watchdog + Isaac EXIT cleanup). For a legacy orphan, source your user profile, then run `scripts/sim_console_docker.sh --stop-camera-proxy` |
 | MuJoCo console waits for port 8765 | it was started in the wrong mode; use `scripts/sim_console_docker.sh --stop`, then `scripts/sim_console_docker.sh --backend mujoco` |
-| MuJoCo `--gui` cannot open display | use a local X11/XWayland session with `DISPLAY` and, when needed, `XAUTHORITY`; otherwise run headless/`--detach` |
+| MuJoCo `--gui` cannot open display | use the local X11/XWayland desktop with `DISPLAY` and, when needed, `XAUTHORITY`; confirm NVIDIA runtime access. Use headless only for an intentionally non-visible batch job |
+| Browser reports WebGL unavailable | rendering is in host Chrome, not the Web container; run `../tianji_base/scripts/open_web_gpu.sh http://ASSIGNED-.2-IP:8000` and verify `chrome://gpu` says hardware accelerated |
 | MuJoCo model fails to load meshes | `assets/marvin_urdf/` incomplete — rerun `scripts/sync_urdf_snapshot.py` |
 | sim model out of date vs tianji_base | that's by design (frozen snapshot); `sync_urdf_snapshot.py` to pull, or `--urdf` for the live copy |
 | Isaac first run stalls | downloading the Robotiq asset from S3 — needs network once |

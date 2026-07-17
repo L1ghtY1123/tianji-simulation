@@ -1,0 +1,459 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Tianji 共享工作站：真机与仿真开发手册</title>
+  <style>
+    :root {
+      --bg: #f4f7fb; --surface: #fff; --soft: #edf4fb; --text: #172033;
+      --muted: #526078; --line: #cfdaea; --accent: #145da0;
+      --safe: #176b45; --safe-bg: #e9f7f0; --warn: #8a5200;
+      --warn-bg: #fff4dc; --danger: #9d2525; --danger-bg: #fff0ef;
+      --code: #142033; --code-text: #edf5ff; --radius: 12px;
+      font-family: system-ui, -apple-system, "Segoe UI", "Microsoft YaHei",
+        "PingFang SC", "Noto Sans CJK SC", sans-serif;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body { margin: 0; color: var(--text); background: var(--bg); line-height: 1.72; }
+    a { color: var(--accent); }
+    header { padding: 3.2rem 1rem 2.8rem; color: #fff;
+      background: linear-gradient(125deg, #123a62, #176fa7 72%, #17807a); }
+    header .wrap, main, footer { width: min(1120px, calc(100% - 2rem)); margin: auto; }
+    header h1 { max-width: 900px; margin: 0 0 .8rem; font-size: clamp(2rem,5vw,3.3rem); line-height: 1.15; }
+    header p { max-width: 900px; margin: .35rem 0; color: #e6f3ff; }
+    header .meta { margin-top: 1.2rem; color: #cde7f5; font-size: .92rem; }
+    main { padding: 1.3rem 0 3.5rem; }
+    nav, section { margin: 1.2rem 0; padding: clamp(1.1rem,3vw,2rem);
+      border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface);
+      box-shadow: 0 8px 28px rgba(31,55,86,.09); }
+    h2 { margin: 0 0 1rem; color: var(--accent); font-size: clamp(1.4rem,3vw,2rem); line-height: 1.3; }
+    h3 { margin: 1.6rem 0 .55rem; font-size: 1.18rem; }
+    p { margin: .65rem 0; }
+    ul, ol { padding-left: 1.4rem; }
+    li + li { margin-top: .36rem; }
+    nav ol { display: grid; grid-template-columns: repeat(auto-fit,minmax(220px,1fr)); gap: .5rem 1.3rem; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(235px,1fr)); gap: 1rem; }
+    .card { padding: 1rem 1.1rem; border: 1px solid var(--line); border-radius: 10px; background: var(--soft); }
+    .card h3 { margin: 0 0 .35rem; color: var(--accent); }
+    .callout { margin: 1rem 0; padding: .85rem 1rem; border-left: 5px solid var(--accent);
+      border-radius: 8px; background: var(--soft); }
+    .callout.safe { border-color: var(--safe); background: var(--safe-bg); }
+    .callout.warn { border-color: var(--warn); background: var(--warn-bg); }
+    .callout.danger { border-color: var(--danger); background: var(--danger-bg); }
+    .table-wrap { margin: 1rem 0; overflow-x: auto; border: 1px solid var(--line); border-radius: 9px; }
+    table { width: 100%; border-collapse: collapse; font-size: .94rem; }
+    th, td { padding: .67rem .72rem; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+    th { color: var(--accent); background: var(--soft); white-space: nowrap; }
+    tr:last-child td { border-bottom: 0; }
+    code, kbd { border-radius: 4px; font-family: ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-size: .91em; }
+    :not(pre)>code { padding: .12rem .3rem; color: #8d2450; background: #f7eaf0; overflow-wrap: anywhere; }
+    pre { max-width: 100%; margin: .85rem 0 1.1rem; padding: 1rem; overflow-x: auto;
+      border: 1px solid #2c4564; border-radius: 9px; color: var(--code-text); background: var(--code); line-height: 1.55; }
+    pre code { color: inherit; background: transparent; font-size: .88rem; }
+    .topology { white-space: pre; font-size: clamp(.72rem,2vw,.9rem); }
+    .step { display: inline-grid; width: 1.8rem; height: 1.8rem; margin-right: .45rem;
+      place-items: center; border-radius: 50%; color: #fff; background: var(--accent); font-size: .9rem; }
+    footer { padding: 0 0 2.5rem; color: var(--muted); text-align: center; font-size: .9rem; }
+    @media (prefers-color-scheme: dark) {
+      :root { --bg:#111821; --surface:#182230; --soft:#202e3e; --text:#edf3fa;
+        --muted:#b5c1d0; --line:#34465d; --accent:#91cdf7; --safe-bg:#16372c;
+        --warn-bg:#3e3017; --danger-bg:#422323; }
+      :not(pre)>code { color:#ffc0d8; background:#472b38; }
+      nav, section { box-shadow:none; }
+    }
+    @media (max-width:620px) { body{font-size:15px} header .wrap,main,footer{width:calc(100% - 1rem)} nav,section{padding:1rem} }
+    @media print {
+      :root { --bg:#fff; --surface:#fff; --soft:#f2f5f8; --text:#000; --line:#aaa;
+        --code:#f4f4f4; --code-text:#000; }
+      @page { size:A4; margin:14mm; }
+      body { font-size:10.5pt; background:#fff; }
+      header { padding:0 0 9mm; color:#000; background:#fff; }
+      header p, header .meta { color:#222; }
+      header .wrap,main,footer { width:100%; }
+      main { padding:0; }
+      nav,section { margin:0 0 8mm; padding:0; border:0; box-shadow:none; }
+      nav { break-after:page; }
+      section { break-before:page; }
+      section:first-of-type { break-before:auto; }
+      h2,h3,pre,table,.card,.callout { break-inside:avoid; }
+      pre { white-space:pre-wrap; overflow-wrap:anywhere; }
+      th,td { white-space:normal; }
+      a { color:inherit; text-decoration:none; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap">
+      <h1>Tianji 共享工作站：真机与仿真开发手册</h1>
+      <p>每位开发者拥有独立源码、仿真网络与 Web；MuJoCo 原生窗口和浏览器 3D 都使用工作站 GPU。</p>
+      <p>真机日常开发使用 live source：镜像只提供依赖环境，代码来自本人 checkout，普通代码修改不需要重新 build。</p>
+      <p class="meta">离线单文件版 · 更新日期：2026-07-16 · 可直接打开或打印为 PDF</p>
+    </div>
+  </header>
+
+  <main>
+    <section id="read-first">
+      <h2>先看结论</h2>
+      <div class="grid">
+        <article class="card"><h3>正确仓库名</h3><p>仿真仓库和本地目录都叫 <code>tianji-simulation</code>；另一个仓库叫 <code>tianji_base</code>。两者必须同级。</p></article>
+        <article class="card"><h3>仿真可多人并行</h3><p>每人固定 internal 网络、IP、容器名和相机端口。MuJoCo 用 <code>--gui --detach</code>，会真正显示原生 viewer。</p></article>
+        <article class="card"><h3>真机只能一人控制</h3><p>物理 Marvin 全机任意时刻只能有一个控制 Web。脚本有 singleton guard，但现场急停与人工交接仍然优先。</p></article>
+        <article class="card"><h3>镜像只是环境</h3><p>开发模式实时挂载本人源码。改 Python、Web 或 assets 通常只需刷新或重启；只有依赖变化才构建私人 tag。</p></article>
+      </div>
+      <div class="callout danger"><strong>安全底线：</strong>Docker stop 不是急停。真机异常时先执行现场急停；不要让第二个 SDK 客户端连接同一台机器人。</div>
+    </section>
+
+    <nav aria-label="本文目录">
+      <h2>目录</h2>
+      <ol>
+        <li><a href="#model">隔离模型</a></li>
+        <li><a href="#admin">管理员一次性准备</a></li>
+        <li><a href="#workspace">clone 两个仓库</a></li>
+        <li><a href="#allocation">固定 IP 和端口</a></li>
+        <li><a href="#images">镜像名与位置</a></li>
+        <li><a href="#mujoco">MuJoCo + Web</a></li>
+        <li><a href="#webgl">Chrome GPU / WebGL</a></li>
+        <li><a href="#isaac">Isaac + Web</a></li>
+        <li><a href="#real">真机 Web 开发</a></li>
+        <li><a href="#dev-flow">修改与 build 规则</a></li>
+        <li><a href="#viewer">viewer 账号解释</a></li>
+        <li><a href="#transfer">Git 与镜像上传</a></li>
+        <li><a href="#handoff">交接与排错</a></li>
+      </ol>
+    </nav>
+
+    <section id="model">
+      <h2>隔离模型</h2>
+      <pre class="topology"><code>物理 Marvin 192.168.1.190
+          ↑  全机只能有一个真机 SDK / 控制 Web
+真机 Web：127.0.0.1:8000（live mount 本人的 tianji_base）
+          └── 可选只读 viewer：127.0.0.1:18080
+
+用户 A：marvin-sim-userA（Docker --internal）
+          .1 主机桥 / Isaac    .2 Web    .3 MuJoCo
+用户 B：marvin-sim-userB（Docker --internal）
+          .1 主机桥 / Isaac    .2 Web    .3 MuJoCo</code></pre>
+      <div class="table-wrap"><table>
+        <thead><tr><th>资源</th><th>多人并行</th><th>方法 / 限制</th></tr></thead>
+        <tbody>
+          <tr><td>MuJoCo + Web</td><td>可以</td><td>每人独立 internal 网络、固定 IP、容器和 live source</td></tr>
+          <tr><td>Isaac + Web</td><td>可以</td><td>独立 bridge/相机端口；GPU、显示和缓存仍共享</td></tr>
+          <tr><td>物理 Marvin</td><td>不可以</td><td>全机 singleton + 人工 owner 交接；换 Web IP 不能解决双控制</td></tr>
+          <tr><td>真机观察</td><td>可以</td><td>一个只读 nginx viewer 代理现有控制 Web，不创建第二 SDK</td></tr>
+        </tbody>
+      </table></div>
+      <p>仿真容器没有通往真机 LAN 的默认路由，主要防止误连接。GPU 是高性能共享资源，不在网络 namespace 内隔离；多人跑大型 Isaac 前仍需协调显存。</p>
+    </section>
+
+    <section id="admin">
+      <h2>管理员一次性准备：实际 shell</h2>
+      <p>把用户名改为真实 Unix 用户。加入 Docker 组后，用户必须完全退出会话并重新登录。</p>
+      <pre><code>user='newuser'
+workspace="/srv/robotics/shared/tianji/Workspace/${user}_workspace"
+group="$(id -gn "$user")"
+
+sudo install -d -m 0755 -o "$user" -g "$group" "$workspace"
+sudo usermod -aG docker "$user"
+
+nvidia-smi
+docker info --format '{{json .Runtimes}}'
+printf '已准备 %s；请让 %s 完全退出并重新登录。\n' "$workspace" "$user"</code></pre>
+      <div class="callout warn"><strong>Docker 组等价于主机 root。</strong>只给可信开发者授权。用户直接运行仓库脚本，不要用 sudo 启动，否则 owner UID、X11 和数据权限都会错。</div>
+      <p>新仿真用户还要由管理员在 <code>tianji-simulation/scripts/sim_user_profile.sh</code> 增加未使用的 slot/相机端口并提交 Git，不能复制别人的 IP。</p>
+      <h3>真机无需再写抽象 policy 文件</h3>
+      <p>日常开发入口就是可执行脚本 <code>tianji_base/scripts/real_web_dev.sh</code>。它默认关闭相机和遥操作，live mount 当前 checkout，并自动争抢全机唯一 singleton。管理员只需点名本轮唯一 operator、确认现场安全并监督交接。</p>
+    </section>
+
+    <section id="workspace">
+      <h2>每位用户 clone 两个真实仓库</h2>
+      <p>以本人账号执行，不能 <code>sudo git clone</code>。远端路径中的 <code>embodied_ai_institue</code> 是服务器的实际拼写。</p>
+      <pre><code>WORKSPACE="/srv/robotics/shared/tianji/Workspace/$(id -un)_workspace"
+test -O "$WORKSPACE"
+cd "$WORKSPACE"
+
+git clone --branch main \
+  http://95.169.4.84:3000/embodied_ai_institue/tianji-simulation.git \
+  tianji-simulation
+
+git clone --branch main \
+  http://95.169.4.84:3000/embodied_ai_institue/tianji_base.git \
+  tianji_base
+
+test -d tianji-simulation/.git
+test -d tianji_base/.git
+test -x tianji-simulation/scripts/sim_user_profile.sh
+test -x tianji_base/scripts/real_web_dev.sh
+test -x tianji_base/scripts/open_web_gpu.sh</code></pre>
+      <pre><code>/srv/robotics/shared/tianji/Workspace/&lt;user&gt;_workspace/
+├── tianji-simulation/   # MuJoCo、Isaac、仿真启动器
+└── tianji_base/         # SDK、Python/Web、录制、环境 Dockerfile</code></pre>
+      <div class="callout danger">每人必须有自己的可写 checkout。开发时会 live mount 源码；多人共用目录会互相覆盖代码、配置和数据，固定 IP 无法解决文件冲突。</div>
+    </section>
+
+    <section id="allocation">
+      <h2>固定 IP、网络与端口</h2>
+      <div class="table-wrap"><table>
+        <thead><tr><th>用户</th><th>网络 / 子网</th><th>Isaac / bridge</th><th>Web URL</th><th>MuJoCo</th><th>相机</th></tr></thead>
+        <tbody>
+          <tr><td><code>ubuntu</code></td><td><code>marvin-sim-ubuntu</code><br>172.31.10.0/24</td><td>172.31.10.1</td><td>http://172.31.10.2:8000</td><td>172.31.10.3</td><td>127.0.0.1:18710</td></tr>
+          <tr><td><code>jason</code></td><td><code>marvin-sim-jason</code><br>172.31.11.0/24</td><td>172.31.11.1</td><td>http://172.31.11.2:8000</td><td>172.31.11.3</td><td>127.0.0.1:18711</td></tr>
+          <tr><td><code>xuan</code></td><td><code>marvin-sim-xuan</code><br>172.31.12.0/24</td><td>172.31.12.1</td><td>http://172.31.12.2:8000</td><td>172.31.12.3</td><td>127.0.0.1:18712</td></tr>
+          <tr><td><code>guangyu</code></td><td><code>marvin-sim-guangyu</code><br>172.31.13.0/24</td><td>172.31.13.1</td><td>http://172.31.13.2:8000</td><td>172.31.13.3</td><td>127.0.0.1:18713</td></tr>
+          <tr><td><code>haonan</code></td><td><code>marvin-sim-haonan</code><br>172.31.14.0/24</td><td>172.31.14.1</td><td>http://172.31.14.2:8000</td><td>172.31.14.3</td><td>127.0.0.1:18714</td></tr>
+        </tbody>
+      </table></div>
+      <p>每个仿真终端先执行：</p>
+      <pre><code>WORKSPACE="/srv/robotics/shared/tianji/Workspace/$(id -un)_workspace"
+cd "$WORKSPACE/tianji-simulation"
+source scripts/sim_user_profile.sh
+
+printf 'network=%s Web=http://%s:8000 MuJoCo=%s\n' \
+  "$TIANJI_SIM_DOCKER_NETWORK" "$TIANJI_SIM_CONSOLE_IP" "$TIANJI_MUJOCO_IP"</code></pre>
+      <p>Profile 指向系统 Docker daemon 和同级 <code>tianji_base</code>。Launcher 自动创建/校验 internal 网络；不要每天删除。旧 <code>marvin-sim-net</code> / <code>172.30.0.2</code> 可能属于已有会话，不要触碰。</p>
+    </section>
+
+    <section id="images">
+      <h2>镜像是什么、完整名字、存在哪里</h2>
+      <p>开发工作流把 image 当作<strong>依赖环境</strong>，把 Git checkout 当作<strong>正在运行的源码</strong>。Live source 会覆盖镜像内旧的应用快照。</p>
+      <div class="table-wrap"><table>
+        <thead><tr><th>用途</th><th>完整镜像名</th><th>SSH 文件仓</th></tr></thead>
+        <tbody>
+          <tr><td>完整 Base/Web/LeRobot 环境</td><td><code>tianji-base-console:0.1.0-cpu</code></td><td><code>/srv/tianji-images/base/tianji-base-console_0.1.0-cpu.tar.zst</code></td></tr>
+          <tr><td>MuJoCo 环境</td><td><code>tianji-mujoco-twin:0.1.0-cpu</code></td><td><code>/srv/tianji-images/mujoco/tianji-mujoco-twin_0.1.0-cpu.tar.zst</code></td></tr>
+          <tr><td>只读 viewer</td><td><code>nginx:1.29-alpine</code></td><td>上游镜像；离线环境由管理员提前准备</td></tr>
+        </tbody>
+      </table></div>
+      <div class="callout warn"><strong>只用 full base image。</strong><code>tianji-base-console:0.1.0-lite</code> 缺完整 LeRobot/collector 依赖，不是本手册的 Web、录制或真机环境。</div>
+      <p><code>95.169.4.84</code> 目前是 SSH 文件仓，不是 OCI registry，所以不能对路径执行 <code>docker pull</code>。用脚本下载、校验 SHA-256、再 <code>docker load</code>：</p>
+      <pre><code>cd "$WORKSPACE/tianji_base"
+scripts/console_image_bundle.sh pull-ssh \
+  root@95.169.4.84:/srv/tianji-images/base/tianji-base-console_0.1.0-cpu.tar.zst
+
+scripts/console_image_bundle.sh pull-ssh \
+  root@95.169.4.84:/srv/tianji-images/mujoco/tianji-mujoco-twin_0.1.0-cpu.tar.zst
+
+docker image inspect tianji-base-console:0.1.0-cpu &gt;/dev/null
+docker image inspect tianji-mujoco-twin:0.1.0-cpu &gt;/dev/null</code></pre>
+      <p>SSH 用户、密钥和写权限由管理员提供，不要把密码写进脚本。镜像若已在系统 Docker daemon 中，所有授权用户可复用，不必每人下载。</p>
+    </section>
+
+    <section id="mujoco">
+      <h2>工作流 A：真正可见的 MuJoCo + Web</h2>
+      <p>会同时得到桌面 MuJoCo 原生 GLFW viewer 和 Chrome 中的 Web/Three.js 3D。<code>--detach</code> 让 physics 后台运行；<code>--gui</code> 才打开原生窗口。</p>
+      <h3><span class="step">1</span>终端 1：启动原生 viewer</h3>
+      <pre><code>WORKSPACE="/srv/robotics/shared/tianji/Workspace/$(id -un)_workspace"
+cd "$WORKSPACE/tianji-simulation"
+source scripts/sim_user_profile.sh
+scripts/run_mujoco_docker.sh --gui --detach</code></pre>
+      <p>默认 <code>--gpu auto</code> 会优先使用 NVIDIA container runtime 并传递 X11/XWayland。正常结果是桌面弹出原生 MuJoCo 窗口，physics 持续运行。不要加 <code>--headless</code> 或 <code>--gpu none</code>。</p>
+      <h3><span class="step">2</span>终端 2：启动本人 Web</h3>
+      <pre><code>cd "$WORKSPACE/tianji-simulation"
+source scripts/sim_user_profile.sh
+scripts/sim_console_docker.sh --backend mujoco</code></pre>
+      <p>Web 使用 full base image 的 Python/native 依赖，同时 live mount 同级 <code>tianji_base</code>，不要求主机 <code>.venv-urdf/site-packages</code>。MuJoCo 默认连接本人 <code>.3</code>；无仿真相机不影响状态和 Three.js。</p>
+      <h3><span class="step">3</span>用 GPU Chrome 打开 Web</h3>
+      <pre><code>"$WORKSPACE/tianji_base/scripts/open_web_gpu.sh" \
+  "http://$TIANJI_SIM_CONSOLE_IP:8000"</code></pre>
+      <p>在 Web UI 连接 profile 给出的 MuJoCo IP 后，Web 3D 随 physics 更新。原生 viewer 由容器 GPU/X11 渲染；Web 3D 由宿主 Chrome GPU 渲染。</p>
+      <h3>停止</h3>
+      <pre><code>cd "$WORKSPACE/tianji-simulation"
+source scripts/sim_user_profile.sh
+scripts/sim_console_docker.sh --stop
+scripts/run_mujoco_docker.sh --stop</code></pre>
+    </section>
+
+    <section id="webgl">
+      <h2>Chrome：WebGL 不可用 / Error creating WebGL context</h2>
+      <p>Three.js 在<strong>宿主浏览器</strong>渲染，不在 Web 容器渲染。给 Web 容器增加 GPU 不能修复 Chrome。本机有强力 RTX GPU，正确策略是启用硬件渲染，不是禁用 GPU 或主推软件渲染。</p>
+      <pre><code>cd "$WORKSPACE/tianji_base"
+scripts/open_web_gpu.sh "http://172.31.11.2:8000"  # 换成本人 URL</code></pre>
+      <p>脚本使用独立 Chrome profile，避免复用旧进程的 <code>--use-gl=disabled</code> 状态，并传入 <code>--enable-gpu</code>、<code>--ignore-gpu-blocklist</code> 和 ANGLE/OpenGL。不要增加 <code>--disable-gpu</code>。</p>
+      <ol>
+        <li>新窗口地址栏打开 <code>chrome://gpu</code>。</li>
+        <li>确认 WebGL 是 <code>Hardware accelerated</code>。</li>
+        <li>Renderer 应为 NVIDIA/ANGLE 硬件，不应是 SwiftShader / Software only。</li>
+        <li>主机执行 <code>nvidia-smi</code> 确认驱动正常。</li>
+      </ol>
+      <div class="callout warn"><code>chrome://flags</code> 的 “Override software rendering list” 只用于诊断旧 blocklist，不是首选流程；helper 已显式忽略 blocklist。驱动刚更新时先完全退出专用 Chrome 再重开，仍失败才重启图形会话或电脑。</div>
+    </section>
+
+    <section id="isaac">
+      <h2>工作流 B：Isaac + Web</h2>
+      <p>每个 Isaac 必须把 UDP <code>4729</code> 绑定本人 <code>.1</code>，并使用本人 <code>187xx</code> 相机端口；不能多人绑定 <code>0.0.0.0:4729</code>。</p>
+      <pre><code>WORKSPACE="/srv/robotics/shared/tianji/Workspace/$(id -un)_workspace"
+cd "$WORKSPACE/tianji-simulation"
+source scripts/sim_user_profile.sh
+export ISAACSIM_PYTHON_EXE=/path/to/IsaacSim/python.sh
+test -x "$ISAACSIM_PYTHON_EXE"
+
+docker network inspect "$TIANJI_SIM_DOCKER_NETWORK" &gt;/dev/null 2&gt;&amp;1 || \
+  docker network create --driver bridge --internal \
+    --subnet "$TIANJI_SIM_SUBNET" --gateway "$TIANJI_SIM_BRIDGE_IP" \
+    "$TIANJI_SIM_DOCKER_NETWORK"
+
+scripts/run_isaac_twin.sh</code></pre>
+      <p>另一个终端：</p>
+      <pre><code>cd "$WORKSPACE/tianji-simulation"
+source scripts/sim_user_profile.sh
+scripts/sim_console_docker.sh --backend isaac
+"$WORKSPACE/tianji_base/scripts/open_web_gpu.sh" \
+  "http://$TIANJI_SIM_CONSOLE_IP:8000"</code></pre>
+      <p>不需要相机：twin 用 <code>scripts/run_isaac_twin.sh --no-camera-server</code>，Web 用 <code>scripts/sim_console_docker.sh --backend isaac --camera-mode none</code>。停止时先停 Web，再回 Isaac 终端按 <kbd>Ctrl</kbd>+<kbd>C</kbd>。Isaac 同样使用宿主 NVIDIA GPU，不要设置禁用 GPU 的参数。</p>
+    </section>
+
+    <section id="real">
+      <h2>工作流 C：真机 Web 日常开发</h2>
+      <div class="callout danger">真机 SDK 固定使用 UDP <code>4730</code>，机器人为 <code>192.168.1.190:4729</code>；相机、串口和遥操作也是单 owner。不同 IP/端口不能让同一真机多人控制。</div>
+      <h3><span class="step">1</span>唯一 operator 启动</h3>
+      <pre><code>WORKSPACE="/srv/robotics/shared/tianji/Workspace/$(id -un)_workspace"
+cd "$WORKSPACE/tianji_base"
+
+scripts/real_web_dev.sh start
+scripts/real_web_dev.sh status
+scripts/real_web_dev.sh logs</code></pre>
+      <p><code>start</code> 后台运行，自动使用 full <code>tianji-base-console:0.1.0-cpu</code> 作为依赖、live mount 当前 checkout、绑定 <code>127.0.0.1:8000</code>，默认 <strong>no cameras / no teleop</strong>。底层 <code>tianji-base-real-singleton-lock</code> 使其他用户同时启动失败。</p>
+      <pre><code>scripts/open_web_gpu.sh http://127.0.0.1:8000</code></pre>
+      <h3><span class="step">2</span>修改 Python 后或交接时</h3>
+      <pre><code>cd "$WORKSPACE/tianji_base"
+scripts/real_web_dev.sh stop
+scripts/real_web_dev.sh start</code></pre>
+      <p>Owner UID 标签要求启动者本人正常 stop，防止他人误停真机实例。原 owner 不在线时，管理员必须先确认机器人安全、录制和容器状态，下一位不能直接 force remove。</p>
+      <h3>明确需要相机/遥操作才开启</h3>
+      <pre><code>scripts/real_web_dev.sh start --with-cameras /opt/vendor/inu_rgb_3cam
+
+# 仅受监督实验，且防火墙已限制 UDP 34343 来源
+scripts/real_web_dev.sh start --with-teleop</code></pre>
+      <p>先 stop 当前实例，再带选项 start；两者都不是日常默认值。</p>
+    </section>
+
+    <section id="dev-flow">
+      <h2>开发循环：什么改动需要 build？</h2>
+      <div class="table-wrap"><table>
+        <thead><tr><th>改动</th><th>build?</th><th>动作</th></tr></thead>
+        <tbody>
+          <tr><td><code>tianji_base</code> HTML/CSS/JS</td><td>不需要</td><td>刷新；如服务缓存则 stop/start Web</td></tr>
+          <tr><td><code>tianji_base</code> Python / SDK 包装</td><td>不需要</td><td>停止并重启对应 Web 进程</td></tr>
+          <tr><td>MuJoCo Python、physics、URDF/assets</td><td>不需要</td><td>stop twin，再 <code>--gui --detach</code></td></tr>
+          <tr><td>requirements、apt/system 库、Dockerfile</td><td>需要</td><td>构建自己的 private tag</td></tr>
+          <tr><td>正式可复现发布</td><td>需要</td><td>构建版本镜像并测试；源码仍独立 Git commit/push</td></tr>
+        </tbody>
+      </table></div>
+      <h3>Base 依赖变化：私人环境 tag</h3>
+      <pre><code>cd "$WORKSPACE/tianji_base"
+MY_BASE_IMAGE="tianji-base-console:0.1.0-dev-$(id -un)"
+scripts/real_web_dev.sh build-env "$MY_BASE_IMAGE"
+scripts/real_web_dev.sh start --image "$MY_BASE_IMAGE"</code></pre>
+      <p>私人 tag 防止覆盖共享 <code>0.1.0-cpu</code>。它表示你的依赖组合，不需要打包每次业务源码修改。</p>
+      <h3>MuJoCo 依赖变化：私人 twin tag</h3>
+      <pre><code>cd "$WORKSPACE/tianji-simulation"
+source scripts/sim_user_profile.sh
+export TIANJI_MUJOCO_IMAGE="tianji-mujoco-twin:0.1.0-dev-$(id -un)"
+scripts/run_mujoco_docker.sh --build --gui --detach</code></pre>
+      <p>以后新终端需再次 export 同一 tag。普通 Python/physics/assets 修改只重启：</p>
+      <pre><code>scripts/run_mujoco_docker.sh --stop
+scripts/run_mujoco_docker.sh --gui --detach</code></pre>
+    </section>
+
+    <section id="viewer">
+      <h2>“固定 viewer 账号”是什么意思</h2>
+      <p><strong>无需创建硬编码的特殊 Linux 账号。</strong>Viewer 有 owner UID 标签，因此哪个用户启动，通常就由哪个用户停止。这只是提醒团队记住 owner。</p>
+      <div class="grid">
+        <article class="card"><h3>临时观察</h3><p>当前真机 operator 启动 viewer，实验结束一起停止。</p></article>
+        <article class="card"><h3>长期观察</h3><p>团队可自愿指定管理员/服务账号长期维护，使 owner UID 稳定；不是强制条件。</p></article>
+      </div>
+      <pre><code>cd "$WORKSPACE/tianji_base"
+scripts/base_console_docker.sh up --mode viewer \
+  --instance real-team --upstream http://127.0.0.1:8000 \
+  --bind 127.0.0.1 --port 18080
+
+# 同一 UID 停止
+scripts/base_console_docker.sh down --mode viewer --instance real-team</code></pre>
+      <p>观察者打开 <code>http://127.0.0.1:18080</code>。它只允许 GET/HEAD，不创建第二 SDK，但也不是登录/RBAC 系统。远程观察只转发 viewer：</p>
+      <pre><code>ssh -N -L 18080:127.0.0.1:18080 &lt;user&gt;@192.168.3.4</code></pre>
+    </section>
+
+    <section id="transfer">
+      <h2>Git 与镜像：下载、修改、上传</h2>
+      <div class="table-wrap"><table>
+        <thead><tr><th>内容</th><th>下载</th><th>上传</th></tr></thead>
+        <tbody>
+          <tr><td>Python/Web/脚本/URDF/assets/Dockerfile</td><td><code>git clone</code> / <code>git pull --ff-only</code></td><td>commit 后 push 个人分支并评审</td></tr>
+          <tr><td>安装好的 Docker 依赖环境</td><td><code>console_image_bundle.sh pull-ssh</code></td><td><code>console_image_bundle.sh push-ssh</code></td></tr>
+        </tbody>
+      </table></div>
+      <p>镜像上传不包含 Git 历史；Git push 也不包含 Docker image。源码流程：</p>
+      <pre><code>cd "$WORKSPACE/tianji_base"       # 或 tianji-simulation
+git status --short
+git switch -c "dev/$(id -un)-my-change"
+git add &lt;本次修改的文件&gt;
+git commit -m "describe the change"
+git push -u origin HEAD</code></pre>
+      <p>管理员可在文件仓准备 <code>/srv/tianji-images/users/&lt;user&gt;</code>。需要共享私人依赖镜像时：</p>
+      <pre><code>cd "$WORKSPACE/tianji_base"
+MY_BASE_IMAGE="tianji-base-console:0.1.0-dev-$(id -un)"
+scripts/console_image_bundle.sh push-ssh \
+  "root@95.169.4.84:/srv/tianji-images/users/$(id -un)" \
+  "$MY_BASE_IMAGE"</code></pre>
+      <p>MuJoCo 也用同一工具，把最后一个参数换成私人 MuJoCo tag。不要覆盖 <code>/base</code> 或 <code>/mujoco</code> 的团队 <code>0.1.0-cpu</code>。当前没有用于本流程的 OCI registry，因此不能 <code>docker push 95.169.4.84/...</code>；SSH 凭据和写权限由管理员提供。</p>
+    </section>
+
+    <section id="handoff">
+      <h2>真机交接与故障排查</h2>
+      <ol>
+        <li>停止运动/遥操作，机器人置于安全状态，结束录制 episode。</li>
+        <li>在 Web UI release / disconnect。</li>
+        <li>当前 owner 执行 <code>scripts/real_web_dev.sh stop</code>。</li>
+        <li>确认旧控制进程和监听退出，再点名下一位 operator。</li>
+      </ol>
+      <pre><code>cd "$WORKSPACE/tianji_base"
+scripts/real_web_dev.sh stop
+docker ps -a --filter label=tianji.base-console.mode=real
+docker ps -a --filter name=tianji-base-real-singleton-lock
+ss -ltnp 'sport = :8000'
+ss -lunp 'sport = :4730'
+ss -lunp 'sport = :34343'</code></pre>
+      <div class="table-wrap"><table>
+        <thead><tr><th>现象</th><th>处理</th></tr></thead>
+        <tbody>
+          <tr><td>使用 <code>marvin-sim-net</code> / 172.30.0.2</td><td>没有 source 本人 profile。</td></tr>
+          <tr><td>MuJoCo 在跑但没有窗口</td><td>确认 <code>--gui --detach</code>、<code>DISPLAY</code> 非空且从图形会话启动；检查容器 logs。</td></tr>
+          <tr><td>NVIDIA runtime 不可用</td><td>管理员检查 <code>nvidia-smi</code> 和 Docker nvidia runtime；不要长期退回 <code>--gpu none</code>。</td></tr>
+          <tr><td>WebGL context 失败</td><td>用 <code>open_web_gpu.sh URL</code>，检查 <code>chrome://gpu</code>。</td></tr>
+          <tr><td>要求主机 <code>.venv-urdf/site-packages</code></td><td>旧 launcher/revision；更新仓库。新版是 full image + live source。</td></tr>
+          <tr><td>改 Python 后无变化</td><td>进程不会自动热重载；重启 Web/twin，不 build。</td></tr>
+          <tr><td>owner mismatch / unmanaged</td><td>其他 UID 或旧资源；勿删除，先核对账号和标签。</td></tr>
+          <tr><td>真机 singleton 已占用</td><td>已有控制实例或遗留 lease；联系当前 owner/管理员交接。</td></tr>
+        </tbody>
+      </table></div>
+      <div class="callout danger">遗留 singleton 或 owner 离线时，管理员先检查机器人、容器挂载和录制状态，再协调清理。下一位不能直接 <code>docker rm -f</code>。</div>
+    </section>
+
+    <section id="daily">
+      <h2>每日命令速查</h2>
+      <h3>MuJoCo + Web</h3>
+      <pre><code>WORKSPACE="/srv/robotics/shared/tianji/Workspace/$(id -un)_workspace"
+cd "$WORKSPACE/tianji-simulation" &amp;&amp; source scripts/sim_user_profile.sh
+scripts/run_mujoco_docker.sh --gui --detach
+scripts/sim_console_docker.sh --backend mujoco
+"$WORKSPACE/tianji_base/scripts/open_web_gpu.sh" "http://$TIANJI_SIM_CONSOLE_IP:8000"
+
+# 下班
+scripts/sim_console_docker.sh --stop
+scripts/run_mujoco_docker.sh --stop</code></pre>
+      <h3>真机 Web（仅本轮唯一 operator）</h3>
+      <pre><code>cd "$WORKSPACE/tianji_base"
+scripts/real_web_dev.sh start
+scripts/open_web_gpu.sh http://127.0.0.1:8000
+scripts/real_web_dev.sh status
+scripts/real_web_dev.sh logs
+scripts/real_web_dev.sh stop</code></pre>
+    </section>
+  </main>
+
+  <footer><p>Tianji 共享工作站中文操作手册。脚本行为与本文不一致时，请停止操作并核对两个仓库的 revision。</p></footer>
+</body>
+</html>
