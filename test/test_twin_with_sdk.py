@@ -16,7 +16,13 @@ import os
 import sys
 import time
 
-SDK_ROOT = os.environ.get("TIANJI_SDK_ROOT", "/home/jason/tianji_base")
+# ==================== SDK_CUROBO 修改开始：SDK 验证默认定位同级 tianji_base ====================
+REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, REPO_ROOT)
+from marvin.project_paths import resolve_tianji_base_root
+
+SDK_ROOT = str(resolve_tianji_base_root())
+# ==================== SDK_CUROBO 修改结束 ====================
 sys.path.insert(0, SDK_ROOT)
 sys.path.insert(0, os.path.join(SDK_ROOT, "SDK_PYTHON"))
 

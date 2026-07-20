@@ -16,8 +16,12 @@ import sys
 import time
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-TIANJI_BASE = os.environ.get("TIANJI_SDK_ROOT", "/home/jason/tianji_base")
 sys.path.insert(0, REPO_ROOT)
+# ==================== SDK_CUROBO 修改开始：演示程序默认定位同级 tianji_base ====================
+from marvin.project_paths import resolve_tianji_base_root
+
+TIANJI_BASE = str(resolve_tianji_base_root())
+# ==================== SDK_CUROBO 修改结束 ====================
 sys.path.insert(0, os.path.join(TIANJI_BASE, "SDK_PYTHON"))
 
 import numpy as np  # noqa: E402

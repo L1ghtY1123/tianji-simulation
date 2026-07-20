@@ -27,6 +27,10 @@ import xml.etree.ElementTree as ET
 
 import numpy as np
 
+# ==================== SDK_CUROBO 修改开始：实时 URDF 默认定位同级 tianji_base ====================
+from ..project_paths import resolve_tianji_base_root
+# ==================== SDK_CUROBO 修改结束 ====================
+
 log = logging.getLogger("marvin.twin")
 
 # Default model = the git-tracked snapshot in this repo (refresh deliberately
@@ -34,7 +38,11 @@ log = logging.getLogger("marvin.twin")
 # only if the snapshot is missing. --urdf overrides either.
 _REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 SNAPSHOT_URDF = os.path.join(_REPO_ROOT, "assets", "marvin_urdf", "marvin_with_grippers.urdf")
-LIVE_URDF = "/home/jason/tianji_base/grippers/marvin_with_grippers.urdf"
+# ==================== SDK_CUROBO 修改开始：移除旧 /home/jason 运行时依赖 ====================
+LIVE_URDF = str(
+    resolve_tianji_base_root() / "grippers" / "marvin_with_grippers.urdf"
+)
+# ==================== SDK_CUROBO 修改结束 ====================
 DEFAULT_URDF = SNAPSHOT_URDF if os.path.exists(SNAPSHOT_URDF) else LIVE_URDF
 ARM_JOINTS = [[f"Joint{i}_L" for i in range(1, 8)], [f"Joint{i}_R" for i in range(1, 8)]]
 GRIP_DRIVERS = ["gripL_finger_joint", "gripR_finger_joint"]
