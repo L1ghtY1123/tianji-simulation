@@ -265,6 +265,10 @@ run_twin() {
     --security-opt no-new-privileges
     --stop-timeout "$STOP_SECONDS"
     --env HOME=/tmp
+    # 容器以宿主 UID 运行,镜像 /etc/passwd 无此 UID;设 USER/LOGNAME 让
+    # getpass.getuser()(torch 等库 import 时会调)不落到 pwd.getpwuid 而失败。
+    --env USER="$(id -un)"
+    --env LOGNAME="$(id -un)"
   )
   twin_args=(--bind-ip 0.0.0.0 --scene "$SCENE" --no-curobo-service)   # cuRobo 由 Web 控制台带起,twin 只做物理
 
