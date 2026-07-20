@@ -25,6 +25,19 @@ WORKSPACE_ROOT="$(cd -- "$SIM_ROOT/.." && pwd -P)"
 readonly SCRIPT_DIR SIM_ROOT WORKSPACE_ROOT
 readonly BASE_ROOT="${TIANJI_BASE_ROOT:-$WORKSPACE_ROOT/tianji_base}"
 
+# 团队约定:TNAS 挂载存在时,LeRobot 采集数据默认直写 NAS(PC 不留数据)。
+# 显式 export TIANJI_DATA_DIR 可覆盖;NAS 未挂载则数据落在 checkout 的 data/。
+NAS_DATA_DEFAULT=/mnt/tnas/tianji-data
+if [[ -z "${TIANJI_DATA_DIR:-}" ]] && mkdir -p "$NAS_DATA_DEFAULT/collected" 2>/dev/null \
+   && [[ -w "$NAS_DATA_DEFAULT/collected" ]]; then
+    TIANJI_DATA_DIR="$NAS_DATA_DEFAULT"
+fi
+DATA_MOUNT_ARGS=()
+if [[ -n "${TIANJI_DATA_DIR:-}" ]]; then
+    DATA_MOUNT_ARGS=(--volume "$(realpath -e -- "$TIANJI_DATA_DIR"):$BASE_ROOT/data:rw")
+    printf '[sim-console] 数据目录 -> %s (挂载到容器内 %s/data)\n' "$TIANJI_DATA_DIR" "$BASE_ROOT"
+fi
+
 readonly NET="${TIANJI_SIM_DOCKER_NETWORK:-marvin-sim-net}"
 readonly SUBNET="${TIANJI_SIM_SUBNET:-172.30.0.0/24}"
 readonly BRIDGE_IP="${TIANJI_SIM_BRIDGE_IP:-172.30.0.1}"
@@ -646,6 +659,7 @@ start_container() {
     --env XDG_CACHE_HOME=/tmp/.cache \
     --env PYTHONUNBUFFERED=1 \
     --env PYTHONDONTWRITEBYTECODE=1 \
+    "${DATA_MOUNT_ARGS[@]}" \
     --volume "$BASE_ROOT:$BASE_ROOT" \
     --workdir "$BASE_ROOT" \
     --entrypoint /usr/local/bin/python \
