@@ -14,7 +14,9 @@
 
 ## 一、必须遵守的规则
 
-1. 同一台真实 Marvin 只能有一个控制端，即 `real-main`。
+1. 同一台真实 Marvin 只能有一个受管理的 `--mode real` 控制端（日常开发实例名
+   为 `<用户名>-dev`，由 `real_web_dev.sh` 创建；正式发布用 `real-main`）。
+   无论实例名是什么，固定的 `tianji-base-real-singleton-lock` 都会阻止第二个。
 2. 旁观者使用只读 Viewer，不得再启动一个机器人 SDK/Web 控制端。
 3. 每名仿真用户必须使用自己的 Unix 账号、代码目录、Docker 网络、容器名和固定 IP。
 4. 每个终端在运行仿真命令前都必须重新加载自己的 profile。
@@ -27,7 +29,8 @@
         ^
         | 只允许一个控制端
         |
-real-main（host 网络，控制页面 127.0.0.1:8000）
+唯一真机控制端（host 网络，控制页面 127.0.0.1:8000；
+  日常开发实例 <用户名>-dev，正式发布实例 real-main）
         |
         +---- real-team Viewer（仅 GET/HEAD，127.0.0.1:18080）
 
@@ -45,10 +48,6 @@ marvin-sim-<用户名>（Docker --internal，不能路由到真机 LAN）
 
 每个用户都要有自己的可写工作区，两个仓库必须保持为相邻目录：
 
-> 发布前提：管理员必须先把本文、`sim_user_profile.sh` 和配套新版 launcher
-> commit 并推送到团队使用的 `main`（或指定发布分支）。不要仅凭分支名假定远端
-> 已包含多人功能，clone 后必须执行下方发布检查。
-
 ```text
 /srv/robotics/shared/tianji/Workspace/<用户名>_workspace/
   tianji-simulation/
@@ -62,21 +61,24 @@ WORKSPACE="/srv/robotics/shared/tianji/Workspace/$(id -un)_workspace"
 mkdir -p "$WORKSPACE"
 cd "$WORKSPACE"
 
-git clone -b main \
-  http://95.169.4.84:3000/embodied_ai_institue/tianji-simulation.git \
+git clone \
+  http://192.168.3.38:3000/embodied_ai_institue/tianji-simulation.git \
   tianji-simulation
 
-git clone -b main \
-  http://95.169.4.84:3000/embodied_ai_institue/tianji_base.git \
+git clone --recurse-submodules \
+  http://192.168.3.38:3000/embodied_ai_institue/tianji_base.git \
   tianji_base
+# --recurse-submodules 取回 Xinming/ 子模块（相机 SDK+运行时）；
+# 已有 checkout 执行：git submodule update --init Xinming
 
-test -x tianji-simulation/scripts/sim_user_profile.sh
-tianji_base/scripts/base_console_docker.sh --help | grep -- '--no-teleop'
+test -x tianji-simulation/scripts/sim_user_profile.sh && \
+  tianji_base/scripts/base_console_docker.sh --help | grep -q -- '--no-teleop' && \
+  echo '发布检查 OK' || echo 'FAIL：该 revision 不含多人功能'
 ```
 
 如果 `mkdir` 提示权限不足，请管理员创建目录并把 owner 设为对应用户；不要使用 `sudo git clone`，否则工作区会变成 root 所有。
 
-最后两项发布检查必须成功；失败说明 clone 到的 revision 还没有包含多人隔离功能，应停止并联系管理员，不能照抄环境变量继续启动。
+最后一条发布检查必须打印 `发布检查 OK`；打印 `FAIL` 说明 clone 到的 revision 还没有包含多人隔离功能，应停止并联系管理员，不能照抄环境变量继续启动。
 
 如果目录已经存在，不要再次 clone；分别进入两个仓库执行 `git status`，确认自己的修改后再 `git pull --ff-only`。
 
@@ -233,6 +235,11 @@ renderer 为 NVIDIA。不要把软件渲染作为这台工作站的正常方案�
 
 `sim_console_docker.sh` 使用完整的 `tianji-base-console:<version>-cpu` 依赖镜像，但实时挂载用户自己的 `tianji_base` 源码，所以修改 Web/Python 后重启 Web 容器即可看到变化，不需要主机 `.venv-urdf`。
 
+注意：仿真 Web 以读写方式直接在 checkout 目录中运行（与真机
+`real_web_dev.sh` 不同，没有 `.docker-state` 配置隔离层），所以在仿真页面里
+保存的 `ready_pose.json`、presets、外参等会直接写进你的 `tianji_base`
+checkout —— `git status` 出现这些 JSON 的改动属于预期，提交前请自行甄别。
+
 `run_mujoco_docker.sh` 也默认把当前 `tianji-simulation` checkout 只读实时挂进
 MuJoCo 容器。因此“修改 twin 代码就用私人 tag”是不准确的。正确规则如下：
 
@@ -303,7 +310,8 @@ scripts/run_mujoco_docker.sh --stop
 ```bash
 cd "/srv/robotics/shared/tianji/Workspace/$(id -un)_workspace/tianji-simulation"
 source scripts/sim_user_profile.sh
-export ISAACSIM_PYTHON_EXE=/可访问路径/IsaacSim/python.sh
+# 本工作站现有的源码构建（run_isaac_twin.sh 的内置默认值）；如自装 Isaac 请改成自己的 python.sh：
+export ISAACSIM_PYTHON_EXE=/home/jason/IsaacSim/_build/linux-x86_64/release/python.sh
 scripts/run_isaac_twin.sh
 ```
 
@@ -446,20 +454,27 @@ scripts/real_web_dev.sh start \
 ### 9.4 正式固定版本运行（可选发布流程）
 
 live-source 适合开发；复现实验或正式部署可以运行镜像中固定的应用快照。此时不用
-`real_web_dev.sh`，也不要加 `--live-source`，而是由管理员使用审核后的 digest：
+`real_web_dev.sh`，也不要加 `--live-source`。最简单的固定版本启动方式是使用
+确切 tag（TNAS registry pull 或 SSH 文件仓校验下载，见 10.3）：
 
 ```bash
 scripts/base_console_docker.sh up --mode real \
   --instance real-main \
-  --image 'REGISTRY/NAME@sha256:<审核后的64位摘要>' \
+  --image tianji-base-console:0.1.0-cpu \
   --bind 127.0.0.1 --port 8000 \
   --data-dir /已准备的数据目录 \
   --config-dir /已准备的统一配置目录 \
   --no-cameras --no-teleop
 ```
 
-这是团队发布流程，不是每次改 Python 都要做的事。当前项目没有配置可直接
-`docker pull` 的 OCI registry；第十节说明现有 SSH 镜像文件仓。
+版本可信度由 TNAS registry 的内容寻址（digest）或 `console_image_bundle.sh
+pull-ssh` 的 SHA-256 校验保证（第十节）。**digest 固定
+（`--image '192.168.3.38:5000/NAME@sha256:<64位摘要>'`）现在可用**。digest
+必须**从 registry 取**（网页 `http://192.168.3.38:5001`，或对
+`/v2/<名>/manifests/<tag>` 做 HEAD 看 `Docker-Content-Digest`）；不要抄本机
+`docker image inspect` 显示的 RepoDigest——containerd 存储下未 push 的本地镜像
+也会显示一个本地 digest，registry 对它返回 404。这是团队发布流程，不是每次改
+Python 都要做的事。
 
 ### 9.5 只读 Viewer：“固定账号”到底是什么意思
 
@@ -480,6 +495,7 @@ scripts/base_console_docker.sh up --mode viewer \
   --bind 127.0.0.1 --port 18080
 ```
 
+`--port` 必须显式给出：launcher 的默认端口是 8000，会和真机控制台本身冲突。
 旁观者打开 `http://127.0.0.1:18080`。nginx 只允许 GET/HEAD，拒绝控制、采集和
 标定写操作，也不会启动第二个 SDK 客户端。同一启动账号停止：
 
@@ -518,12 +534,22 @@ scripts/base_console_docker.sh down --mode viewer --instance real-team
 
 ### 10.1 Git 只管理源码
 
-两个源码仓库位于 Gitea：
+源码仓库位于局域网 TNAS（TerraMaster，`192.168.3.38`）的 Gitea。2026-07-19 起
+`embodied_ai_institue` 组织已从旧云端 `95.169.4.84:3000` **完整迁移**（全部 5 个
+仓库、全部分支和 tag）；旧云端即将下线，不要再向它 clone/push：
 
 ```text
-http://95.169.4.84:3000/embodied_ai_institue/tianji-simulation.git
-http://95.169.4.84:3000/embodied_ai_institue/tianji_base.git
+http://192.168.3.38:3000/embodied_ai_institue/tianji-simulation.git
+http://192.168.3.38:3000/embodied_ai_institue/tianji_base.git
+# 另有 Qnbot-Teleoperation-Console、handbook、feishu-relay（私有）
+# tailscale 网内也可用 http://100.74.70.31:3000/...
 ```
+
+TNAS Gitea 已关闭自助注册。已建账号：`jason`（管理员）、`xuan`/`guangyu`/`haonan`
+（developers 团队，组织内所有仓库读写），初始密码 `12345678`，首次登录强制修改。
+工作站上 2026-07-19 之前的旧 checkout 已配好 `tnas` remote；建议
+`git remote set-url origin http://192.168.3.38:3000/embodied_ai_institue/<仓库名>.git`
+把 origin 切到 TNAS。新 clone 的 `origin` 直接就是 TNAS。
 
 日常 `.py`、Web、URDF、脚本和文档改动使用标准 Git 分支、commit、push/pull。
 这些操作不会上传 Docker 镜像。不要把密码或 token 写进脚本/文档。
@@ -532,11 +558,11 @@ http://95.169.4.84:3000/embodied_ai_institue/tianji_base.git
 
 当前开发版本的精确名称是：
 
-| 用途 | 镜像 |
-|---|---|
-| Web/LeRobot 完整依赖环境 | `tianji-base-console:0.1.0-cpu` |
-| MuJoCo 依赖环境 | `tianji-mujoco-twin:0.1.0-cpu` |
-| 只读 Viewer proxy | `nginx:1.29-alpine` |
+| 用途 | 镜像 | 本机状态 |
+|---|---|---|
+| Web/LeRobot 完整依赖环境 | `tianji-base-console:0.1.0-cpu` | 已构建 |
+| MuJoCo 依赖环境 | `tianji-mujoco-twin:0.1.0-cpu` | 已构建 |
+| 只读 Viewer proxy | `nginx:1.29-alpine` | 已缓存（2026-07-19 pull），并已推送 TNAS registry 备份 |
 
 ```bash
 docker image inspect tianji-base-console:0.1.0-cpu
@@ -551,62 +577,58 @@ docker image ls 'tianji-*'
 同一台 PC 的用户共享系统 Docker daemon，所以镜像 build 一次后全机可见，不需要
 每个用户互相上传/下载。个人 tag 是防止误覆盖的命名约定，不是访问控制。
 
-### 10.3 当前是 SSH 文件仓，不是 Docker Registry
+### 10.3 镜像分发：TNAS Registry（主）与 SSH 文件仓（备份）
 
-当前约定的镜像归档位置是：
+自 2026-07-19 起，TNAS 上运行了一个真正的 OCI registry（`registry:3`，自签 TLS，
+存储在 NAS `/Volume1/docker/registry`）：
 
 ```text
-Base:    root@95.169.4.84:/srv/tianji-images/base/
-MuJoCo:  root@95.169.4.84:/srv/tianji-images/mujoco/
+https://192.168.3.38:5000
 ```
 
-这个地址只是一台通过 SSH/scp 保存文件的机器，不是 OCI registry，因此不能执行
-`docker pull root@95.169.4.84:/srv/...`。管理员必须先创建远端目录，并给发布者提供
-SSH key/权限；当前仓库不包含服务器密码，也不能保证任意用户已有访问权限。
-
-上传 base 镜像（自动 `docker save`、压缩、生成 SHA-256，再 scp 两个文件）：
+**每台客户端机器一次性信任自签证书**（证书已入库
+`jason_isaac/docker/tnas-registry-ca.crt`，不含私钥，可放心分发；无需重启 Docker）：
 
 ```bash
-cd "/srv/robotics/shared/tianji/Workspace/$(id -un)_workspace/tianji_base"
-scripts/console_image_bundle.sh push-ssh \
-  root@95.169.4.84:/srv/tianji-images/base \
-  tianji-base-console:0.1.0-cpu
+sudo mkdir -p /etc/docker/certs.d/192.168.3.38:5000
+sudo cp jason_isaac/docker/tnas-registry-ca.crt /etc/docker/certs.d/192.168.3.38:5000/ca.crt
 ```
 
-上传 MuJoCo 镜像：
+**发布**（tag 前缀 registry 地址再 push）：
 
 ```bash
-cd "/srv/robotics/shared/tianji/Workspace/$(id -un)_workspace/tianji-simulation"
-bash ../tianji_base/scripts/console_image_bundle.sh push-ssh \
-  root@95.169.4.84:/srv/tianji-images/mujoco \
-  tianji-mujoco-twin:0.1.0-cpu
+docker tag tianji-base-console:0.1.0-cpu 192.168.3.38:5000/tianji-base-console:0.1.0-cpu
+docker push 192.168.3.38:5000/tianji-base-console:0.1.0-cpu
 ```
 
-另一台电脑按**精确文件名**下载、校验并 `docker load`：
+**另一台机器获取**（pull 后打回 launcher 期望的短名）：
 
 ```bash
-# base
-cd /path/to/tianji_base
-scripts/console_image_bundle.sh pull-ssh \
-  root@95.169.4.84:/srv/tianji-images/base/tianji-base-console_0.1.0-cpu.tar.zst
-
-# MuJoCo
-scripts/console_image_bundle.sh pull-ssh \
-  root@95.169.4.84:/srv/tianji-images/mujoco/tianji-mujoco-twin_0.1.0-cpu.tar.zst
+docker pull 192.168.3.38:5000/tianji-base-console:0.1.0-cpu
+docker tag 192.168.3.38:5000/tianji-base-console:0.1.0-cpu tianji-base-console:0.1.0-cpu
 ```
 
-如果构建机没有 `zstd`，归档后缀会是 `.tar.gz`，下载命令必须使用服务器上的实际
-文件名。helper 会同时下载同名 `.sha256`，校验成功后才 load。
+第 9.4 节的 `--image 'REGISTRY/NAME@sha256:…'` digest 固定流程现在可用了
+（digest 从 registry 网页/manifest HEAD 取，勿抄本机 inspect 的本地 digest）。
+
+**可视化浏览**：浏览器打开 `http://192.168.3.38:5001`（registry 网页 UI，
+可查看仓库/tag/digest/分层大小，并可删除废弃 tag）。
+
+#### 旧 SSH 文件仓（已弃用，将随云端下线）
+
+2026-07-19 之前镜像通过云端 SSH 文件仓（`root@95.169.4.84:/srv/tianji-images/`）
+以 `console_image_bundle.sh push-ssh/pull-ssh` 分发。该服务器即将下线，此通道
+**不要再用于新发布**；一切镜像分发走上面的 TNAS registry。
+`console_image_bundle.sh` 的 `export/import` 子命令仍可用于离线 U 盘搬运
+（自动 `docker save`、压缩、SHA-256 校验）。
 
 ### 10.4 推荐发布顺序
 
 1. 普通源码修改：仿真测试，Git commit/push；不上传镜像。
 2. 依赖变化：修改并提交 requirements/Dockerfile，构建个人 tag，完成 smoke test。
-3. 依赖环境稳定后：更新版本、构建共享 release tag，再上传镜像归档和 checksum。
-4. 另一台机器 clone 对应 Git revision，并加载匹配的环境镜像。
-
-若以后部署真正的 OCI registry，才改用
-`registry.example/namespace/name:tag`、`docker push`、`docker pull` 和 digest。
+3. 依赖环境稳定后：更新版本、构建共享 release tag，`docker push` 到 TNAS
+   registry。
+4. 另一台机器 clone 对应 Git revision（TNAS Gitea），`docker pull` 匹配的环境镜像。
 
 ## 十一、远程浏览器访问
 

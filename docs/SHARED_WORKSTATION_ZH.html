@@ -91,7 +91,7 @@
       <h1>Tianji 共享工作站：真机与仿真开发手册</h1>
       <p>每位开发者拥有独立源码、仿真网络与 Web；MuJoCo 原生窗口和浏览器 3D 都使用工作站 GPU。</p>
       <p>真机日常开发使用 live source：镜像只提供依赖环境，代码来自本人 checkout，普通代码修改不需要重新 build。</p>
-      <p class="meta">离线单文件版 · 更新日期：2026-07-16 · 可直接打开或打印为 PDF</p>
+      <p class="meta">离线单文件版 · 更新日期：2026-07-19 · 可直接打开或打印为 PDF · 在线版（实验室 Wiki）：<a href="http://192.168.3.38:8090" style="color:#cde7f5">http://192.168.3.38:8090</a></p>
     </div>
   </header>
 
@@ -99,10 +99,11 @@
     <section id="read-first">
       <h2>先看结论</h2>
       <div class="grid">
-        <article class="card"><h3>正确仓库名</h3><p>仿真仓库和本地目录都叫 <code>tianji-simulation</code>；另一个仓库叫 <code>tianji_base</code>。两者必须同级。</p></article>
+        <article class="card"><h3>目录布局</h3><p>两个 checkout 必须<strong>同级</strong>，且真机仓库目录必须叫 <code>tianji_base</code>（脚本按这个名字找它）。仿真仓库远端叫 <code>tianji-simulation</code>，本地目录名任意（脚本自定位，惯例用 tianji-simulation）。</p></article>
         <article class="card"><h3>仿真可多人并行</h3><p>每人固定 internal 网络、IP、容器名和相机端口。MuJoCo 用 <code>--gui --detach</code>，会真正显示原生 viewer。</p></article>
         <article class="card"><h3>真机只能一人控制</h3><p>物理 Marvin 全机任意时刻只能有一个控制 Web。脚本有 singleton guard，但现场急停与人工交接仍然优先。</p></article>
         <article class="card"><h3>镜像只是环境</h3><p>开发模式实时挂载本人源码。改 Python、Web 或 assets 通常只需刷新或重启；只有依赖变化才构建私人 tag。</p></article>
+        <article class="card"><h3>Docker 慢不慢？</h3><p>只有<strong>首次</strong>构建/下载镜像慢（几分钟到几十分钟）。日常改代码零 build；MuJoCo 原生窗口和 Chrome 3D 都直接用宿主 GPU；UDP/物理仿真在容器里没有可感知损耗。</p></article>
       </div>
       <div class="callout danger"><strong>安全底线：</strong>Docker stop 不是急停。真机异常时先执行现场急停；不要让第二个 SDK 客户端连接同一台机器人。</div>
     </section>
@@ -121,8 +122,9 @@
         <li><a href="#real">真机 Web 开发</a></li>
         <li><a href="#dev-flow">修改与 build 规则</a></li>
         <li><a href="#viewer">viewer 账号解释</a></li>
-        <li><a href="#transfer">Git 与镜像上传</a></li>
+        <li><a href="#transfer">Git 操作与镜像发布</a></li>
         <li><a href="#handoff">交接与排错</a></li>
+        <li><a href="#daily">每日命令速查</a></li>
       </ol>
     </nav>
 
@@ -170,24 +172,26 @@ printf '已准备 %s；请让 %s 完全退出并重新登录。\n' "$workspace" 
 
     <section id="workspace">
       <h2>每位用户 clone 两个真实仓库</h2>
-      <p>以本人账号执行，不能 <code>sudo git clone</code>。远端路径中的 <code>embodied_ai_institue</code> 是服务器的实际拼写。</p>
+      <p>以本人账号执行，不能 <code>sudo git clone</code>。远端路径中的 <code>embodied_ai_institue</code> 是服务器的实际拼写。Git 服务器是 TNAS Gitea（<code>192.168.3.38:3000</code>，2026-07-19 起为唯一主库）；旧云端 <code>95.169.4.84:3000</code> 已完整迁出、即将下线，不要再从它 clone 或向它 push。</p>
       <pre><code>WORKSPACE="/srv/robotics/shared/tianji/Workspace/$(id -un)_workspace"
 test -O "$WORKSPACE"
 cd "$WORKSPACE"
 
-git clone --branch main \
-  http://95.169.4.84:3000/embodied_ai_institue/tianji-simulation.git \
+git clone \
+  http://192.168.3.38:3000/embodied_ai_institue/tianji-simulation.git \
   tianji-simulation
 
-git clone --branch main \
-  http://95.169.4.84:3000/embodied_ai_institue/tianji_base.git \
+git clone --recurse-submodules \
+  http://192.168.3.38:3000/embodied_ai_institue/tianji_base.git \
   tianji_base
+# --recurse-submodules 取回 Xinming/ 子模块（芯明相机 SDK+运行时，约 3.2 GB）；
+# 忘加时事后执行：git submodule update --init Xinming
 
-test -d tianji-simulation/.git
-test -d tianji_base/.git
-test -x tianji-simulation/scripts/sim_user_profile.sh
-test -x tianji_base/scripts/real_web_dev.sh
-test -x tianji_base/scripts/open_web_gpu.sh</code></pre>
+test -d tianji-simulation/.git &amp;&amp; test -d tianji_base/.git &amp;&amp; \
+  test -x tianji-simulation/scripts/sim_user_profile.sh &amp;&amp; \
+  test -x tianji_base/scripts/real_web_dev.sh &amp;&amp; \
+  test -x tianji_base/scripts/open_web_gpu.sh &amp;&amp; \
+  echo '发布检查 OK' || echo 'FAIL：该 revision 不含多人功能，停止并联系管理员'</code></pre>
       <pre><code>/srv/robotics/shared/tianji/Workspace/&lt;user&gt;_workspace/
 ├── tianji-simulation/   # MuJoCo、Isaac、仿真启动器
 └── tianji_base/         # SDK、Python/Web、录制、环境 Dockerfile</code></pre>
@@ -224,21 +228,25 @@ printf 'network=%s Web=http://%s:8000 MuJoCo=%s\n' \
         <tbody>
           <tr><td>完整 Base/Web/LeRobot 环境</td><td><code>tianji-base-console:0.1.0-cpu</code></td><td><code>/srv/tianji-images/base/tianji-base-console_0.1.0-cpu.tar.zst</code></td></tr>
           <tr><td>MuJoCo 环境</td><td><code>tianji-mujoco-twin:0.1.0-cpu</code></td><td><code>/srv/tianji-images/mujoco/tianji-mujoco-twin_0.1.0-cpu.tar.zst</code></td></tr>
-          <tr><td>只读 viewer</td><td><code>nginx:1.29-alpine</code></td><td>上游镜像；离线环境由管理员提前准备</td></tr>
+          <tr><td>只读 viewer</td><td><code>nginx:1.29-alpine</code></td><td>已缓存本机（2026-07-19），并有 TNAS registry 备份</td></tr>
         </tbody>
       </table></div>
       <div class="callout warn"><strong>只用 full base image。</strong><code>tianji-base-console:0.1.0-lite</code> 缺完整 LeRobot/collector 依赖，不是本手册的 Web、录制或真机环境。</div>
-      <p><code>95.169.4.84</code> 目前是 SSH 文件仓，不是 OCI registry，所以不能对路径执行 <code>docker pull</code>。用脚本下载、校验 SHA-256、再 <code>docker load</code>：</p>
-      <pre><code>cd "$WORKSPACE/tianji_base"
-scripts/console_image_bundle.sh pull-ssh \
-  root@95.169.4.84:/srv/tianji-images/base/tianji-base-console_0.1.0-cpu.tar.zst
+      <p>2026-07-19 起 TNAS 上有真正的 OCI registry：<code>https://192.168.3.38:5000</code>（自签 TLS）。新机器一次性信任证书后即可直接 <code>docker pull</code>：</p>
+      <pre><code>sudo mkdir -p /etc/docker/certs.d/192.168.3.38:5000
+sudo cp "$WORKSPACE/tianji-simulation/docker/tnas-registry-ca.crt" \
+  /etc/docker/certs.d/192.168.3.38:5000/ca.crt   # 证书无私钥，无需重启 Docker
 
-scripts/console_image_bundle.sh pull-ssh \
-  root@95.169.4.84:/srv/tianji-images/mujoco/tianji-mujoco-twin_0.1.0-cpu.tar.zst
+docker pull 192.168.3.38:5000/tianji-base-console:0.1.0-cpu
+docker tag 192.168.3.38:5000/tianji-base-console:0.1.0-cpu tianji-base-console:0.1.0-cpu</code></pre>
+      <p>完全离线的机器用 U 盘搬运（自动压缩 + SHA-256 校验）：</p>
+      <pre><code>cd "$WORKSPACE/tianji_base"
+scripts/console_image_bundle.sh export tianji-base-console:0.1.0-cpu   # 有镜像的机器
+scripts/console_image_bundle.sh import &lt;归档文件&gt;                      # 目标机器
 
 docker image inspect tianji-base-console:0.1.0-cpu &gt;/dev/null
 docker image inspect tianji-mujoco-twin:0.1.0-cpu &gt;/dev/null</code></pre>
-      <p>SSH 用户、密钥和写权限由管理员提供，不要把密码写进脚本。镜像若已在系统 Docker daemon 中，所有授权用户可复用，不必每人下载。</p>
+      <p>旧的云端 SSH 文件仓（<code>root@95.169.4.84:/srv/tianji-images/</code>，<code>pull-ssh</code>/<code>push-ssh</code>）已随云端服务器弃用。镜像若已在系统 Docker daemon 中，所有授权用户可复用，不必每人下载。</p>
     </section>
 
     <section id="mujoco">
@@ -251,16 +259,19 @@ source scripts/sim_user_profile.sh
 scripts/run_mujoco_docker.sh --gui --detach</code></pre>
       <p>默认 <code>--gpu auto</code> 会优先使用 NVIDIA container runtime 并传递 X11/XWayland。正常结果是桌面弹出原生 MuJoCo 窗口，physics 持续运行。不要加 <code>--headless</code> 或 <code>--gpu none</code>。</p>
       <h3><span class="step">2</span>终端 2：启动本人 Web</h3>
-      <pre><code>cd "$WORKSPACE/tianji-simulation"
+      <pre><code>WORKSPACE="/srv/robotics/shared/tianji/Workspace/$(id -un)_workspace"
+cd "$WORKSPACE/tianji-simulation"
 source scripts/sim_user_profile.sh
 scripts/sim_console_docker.sh --backend mujoco</code></pre>
       <p>Web 使用 full base image 的 Python/native 依赖，同时 live mount 同级 <code>tianji_base</code>，不要求主机 <code>.venv-urdf/site-packages</code>。MuJoCo 默认连接本人 <code>.3</code>；无仿真相机不影响状态和 Three.js。</p>
       <h3><span class="step">3</span>用 GPU Chrome 打开 Web</h3>
-      <pre><code>"$WORKSPACE/tianji_base/scripts/open_web_gpu.sh" \
+      <pre><code>WORKSPACE="/srv/robotics/shared/tianji/Workspace/$(id -un)_workspace"
+"$WORKSPACE/tianji_base/scripts/open_web_gpu.sh" \
   "http://$TIANJI_SIM_CONSOLE_IP:8000"</code></pre>
       <p>在 Web UI 连接 profile 给出的 MuJoCo IP 后，Web 3D 随 physics 更新。原生 viewer 由容器 GPU/X11 渲染；Web 3D 由宿主 Chrome GPU 渲染。</p>
       <h3>停止</h3>
-      <pre><code>cd "$WORKSPACE/tianji-simulation"
+      <pre><code>WORKSPACE="/srv/robotics/shared/tianji/Workspace/$(id -un)_workspace"
+cd "$WORKSPACE/tianji-simulation"
 source scripts/sim_user_profile.sh
 scripts/sim_console_docker.sh --stop
 scripts/run_mujoco_docker.sh --stop</code></pre>
@@ -269,9 +280,10 @@ scripts/run_mujoco_docker.sh --stop</code></pre>
     <section id="webgl">
       <h2>Chrome：WebGL 不可用 / Error creating WebGL context</h2>
       <p>Three.js 在<strong>宿主浏览器</strong>渲染，不在 Web 容器渲染。给 Web 容器增加 GPU 不能修复 Chrome。本机有强力 RTX GPU，正确策略是启用硬件渲染，不是禁用 GPU 或主推软件渲染。</p>
-      <pre><code>cd "$WORKSPACE/tianji_base"
+      <pre><code>WORKSPACE="/srv/robotics/shared/tianji/Workspace/$(id -un)_workspace"
+cd "$WORKSPACE/tianji_base"
 scripts/open_web_gpu.sh "http://172.31.11.2:8000"  # 换成本人 URL</code></pre>
-      <p>脚本使用独立 Chrome profile，避免复用旧进程的 <code>--use-gl=disabled</code> 状态，并传入 <code>--enable-gpu</code>、<code>--ignore-gpu-blocklist</code> 和 ANGLE/OpenGL。不要增加 <code>--disable-gpu</code>。</p>
+      <p>真正起作用的是：<strong>独立 Chrome profile</strong>（避免复用旧进程带着 <code>--use-gl=disabled</code> 之类旧参数）、<code>--ignore-gpu-blocklist</code>，以及 <code>--use-gl=angle --use-angle=gl</code>（ANGLE/OpenGL 硬件路径）。不要增加 <code>--disable-gpu</code>。</p>
       <ol>
         <li>新窗口地址栏打开 <code>chrome://gpu</code>。</li>
         <li>确认 WebGL 是 <code>Hardware accelerated</code>。</li>
@@ -283,11 +295,12 @@ scripts/open_web_gpu.sh "http://172.31.11.2:8000"  # 换成本人 URL</code></pr
 
     <section id="isaac">
       <h2>工作流 B：Isaac + Web</h2>
-      <p>每个 Isaac 必须把 UDP <code>4729</code> 绑定本人 <code>.1</code>，并使用本人 <code>187xx</code> 相机端口；不能多人绑定 <code>0.0.0.0:4729</code>。</p>
+      <p>每个 Isaac 必须把 UDP <code>4729</code> 绑定本人 <code>.1</code>，并使用本人 <code>187xx</code> 相机端口；不能多人绑定 <code>0.0.0.0:4729</code>。<strong>这条规则无需手工配置</strong>：source <code>sim_user_profile.sh</code> 之后，<code>run_isaac_twin.sh</code> 会自动追加本人的 <code>--bind-ip</code> 与 <code>--camera-port</code>（并拒绝手工覆盖），照抄下面的命令即可。</p>
       <pre><code>WORKSPACE="/srv/robotics/shared/tianji/Workspace/$(id -un)_workspace"
 cd "$WORKSPACE/tianji-simulation"
 source scripts/sim_user_profile.sh
-export ISAACSIM_PYTHON_EXE=/path/to/IsaacSim/python.sh
+# 本工作站的 Isaac 为源码构建，python.sh 在 _build 下（这也是 run_isaac_twin.sh 的内置默认值）：
+export ISAACSIM_PYTHON_EXE=/home/jason/IsaacSim/_build/linux-x86_64/release/python.sh
 test -x "$ISAACSIM_PYTHON_EXE"
 
 docker network inspect "$TIANJI_SIM_DOCKER_NETWORK" &gt;/dev/null 2&gt;&amp;1 || \
@@ -297,7 +310,8 @@ docker network inspect "$TIANJI_SIM_DOCKER_NETWORK" &gt;/dev/null 2&gt;&amp;1 ||
 
 scripts/run_isaac_twin.sh</code></pre>
       <p>另一个终端：</p>
-      <pre><code>cd "$WORKSPACE/tianji-simulation"
+      <pre><code>WORKSPACE="/srv/robotics/shared/tianji/Workspace/$(id -un)_workspace"
+cd "$WORKSPACE/tianji-simulation"
 source scripts/sim_user_profile.sh
 scripts/sim_console_docker.sh --backend isaac
 "$WORKSPACE/tianji_base/scripts/open_web_gpu.sh" \
@@ -323,7 +337,9 @@ scripts/real_web_dev.sh stop
 scripts/real_web_dev.sh start</code></pre>
       <p>Owner UID 标签要求启动者本人正常 stop，防止他人误停真机实例。原 owner 不在线时，管理员必须先确认机器人安全、录制和容器状态，下一位不能直接 force remove。</p>
       <h3>明确需要相机/遥操作才开启</h3>
-      <pre><code>scripts/real_web_dev.sh start --with-cameras /opt/vendor/inu_rgb_3cam
+      <pre><code># 相机运行时随 tianji_base 的 Xinming/ 子模块分发：
+scripts/real_web_dev.sh start \
+  --with-cameras "$WORKSPACE/tianji_base/Xinming/Workspace/inu_rgb_3cam"
 
 # 仅受监督实验，且防火墙已限制 UDP 34343 来源
 scripts/real_web_dev.sh start --with-teleop</code></pre>
@@ -332,6 +348,7 @@ scripts/real_web_dev.sh start --with-teleop</code></pre>
 
     <section id="dev-flow">
       <h2>开发循环：什么改动需要 build？</h2>
+      <p>容器把你的 checkout <strong>bind-mount 实时同步</strong>——改代码永远不 build，最多重启进程。需要新依赖时先试装验证：真机容器能连外网（<code>docker exec -it tianji-base-$(id -un)-dev-real python -m pip install --user 包名</code>）；仿真容器在 --internal 网络上连不到 PyPI，改用同镜像的一次性有网容器验证（<code>docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp tianji-base-console:0.1.0-cpu sh -c 'pip install --user 包名 &amp;&amp; python -c "import 包名"'</code>）。试装是临时的，OK 后写进 requirements/Dockerfile 再 build。完整流程（含 仓库↔镜像↔依赖文件 对照表、发布到 TNAS）见 Wiki「开发循环」：<code>http://192.168.3.38:8090/workstation/dev-flow.html</code>。</p>
       <div class="table-wrap"><table>
         <thead><tr><th>改动</th><th>build?</th><th>动作</th></tr></thead>
         <tbody>
@@ -372,33 +389,68 @@ scripts/base_console_docker.sh up --mode viewer \
 
 # 同一 UID 停止
 scripts/base_console_docker.sh down --mode viewer --instance real-team</code></pre>
-      <p>观察者打开 <code>http://127.0.0.1:18080</code>。它只允许 GET/HEAD，不创建第二 SDK，但也不是登录/RBAC 系统。远程观察只转发 viewer：</p>
+      <p><code>--port</code> 必须显式给出：launcher 默认端口 8000 会与真机控制台冲突。观察者打开 <code>http://127.0.0.1:18080</code>。它只允许 GET/HEAD，不创建第二 SDK，但也不是登录/RBAC 系统。远程观察只转发 viewer：</p>
       <pre><code>ssh -N -L 18080:127.0.0.1:18080 &lt;user&gt;@192.168.3.4</code></pre>
     </section>
 
     <section id="transfer">
-      <h2>Git 与镜像：下载、修改、上传</h2>
+      <h2>Git 操作与 Docker 镜像操作</h2>
+      <h3>账号（TNAS Gitea，<code>http://192.168.3.38:3000</code>）</h3>
       <div class="table-wrap"><table>
-        <thead><tr><th>内容</th><th>下载</th><th>上传</th></tr></thead>
+        <thead><tr><th>用户名</th><th>角色</th><th>权限</th></tr></thead>
         <tbody>
-          <tr><td>Python/Web/脚本/URDF/assets/Dockerfile</td><td><code>git clone</code> / <code>git pull --ff-only</code></td><td>commit 后 push 个人分支并评审</td></tr>
-          <tr><td>安装好的 Docker 依赖环境</td><td><code>console_image_bundle.sh pull-ssh</code></td><td><code>console_image_bundle.sh push-ssh</code></td></tr>
+          <tr><td><code>jason</code></td><td>管理员（Owners）</td><td>全部，含建仓/账号管理</td></tr>
+          <tr><td><code>xuan</code> / <code>guangyu</code> / <code>haonan</code></td><td>developers 团队</td><td>组织内所有仓库读写（push）</td></tr>
         </tbody>
       </table></div>
-      <p>镜像上传不包含 Git 历史；Git push 也不包含 Docker image。源码流程：</p>
+      <p>初始密码统一为 <code>12345678</code>，<strong>首次登录会强制修改</strong>。组织 <code>embodied_ai_institue</code> 已于 2026-07-19 从云端<strong>完整迁移</strong>到 TNAS，共 5 个仓库：<code>tianji-simulation</code>、<code>tianji_base</code>、<code>Qnbot-Teleoperation-Console</code>、<code>handbook</code>、<code>feishu-relay</code>（私有），全部为可 push 的正式仓库。云端 <code>95.169.4.84</code> 即将下线，不要再向它 push。push / PR / issue 等操作会自动向团队飞书群发送卡片通知（TNAS 上的 <code>feishu-relay</code> 服务）。</p>
+      <h3>Git：日常改代码流程</h3>
       <pre><code>cd "$WORKSPACE/tianji_base"       # 或 tianji-simulation
 git status --short
+git pull --ff-only                 # 先更新
 git switch -c "dev/$(id -un)-my-change"
 git add &lt;本次修改的文件&gt;
 git commit -m "describe the change"
-git push -u origin HEAD</code></pre>
-      <p>管理员可在文件仓准备 <code>/srv/tianji-images/users/&lt;user&gt;</code>。需要共享私人依赖镜像时：</p>
-      <pre><code>cd "$WORKSPACE/tianji_base"
-MY_BASE_IMAGE="tianji-base-console:0.1.0-dev-$(id -un)"
-scripts/console_image_bundle.sh push-ssh \
-  "root@95.169.4.84:/srv/tianji-images/users/$(id -un)" \
-  "$MY_BASE_IMAGE"</code></pre>
-      <p>MuJoCo 也用同一工具，把最后一个参数换成私人 MuJoCo tag。不要覆盖 <code>/base</code> 或 <code>/mujoco</code> 的团队 <code>0.1.0-cpu</code>。当前没有用于本流程的 OCI registry，因此不能 <code>docker push 95.169.4.84/...</code>；SSH 凭据和写权限由管理员提供。</p>
+git push -u origin HEAD            # 新 clone 的 origin 就是 TNAS</code></pre>
+      <h3>旧 checkout 迁移：从旧 Gitea 切到 TNAS</h3>
+      <p>只影响 2026-07-19 之前 clone 的仓库（其 <code>origin</code> 仍指向旧云端 <code>95.169.4.84</code>）。新 clone 无需任何操作。三步：</p>
+      <pre><code>cd "$WORKSPACE/&lt;仓库名&gt;"
+
+# 1. 把 origin 指向 TNAS（本地分支和未提交改动都不受影响）
+git remote set-url origin "http://192.168.3.38:3000/embodied_ai_institue/&lt;仓库名&gt;.git"
+git remote remove tnas 2&gt;/dev/null   # 若管理员加过临时 tnas remote，删掉即可
+
+# 2. 重新抓取远端
+git fetch origin --prune
+
+# 3. 把本地分支的 upstream 指回新 origin（每个本地分支执行一次）
+git branch --set-upstream-to=origin/$(git branch --show-current)
+
+# 验证：fetch/push 均应指向 192.168.3.38
+git remote -v &amp;&amp; git branch -vv</code></pre>
+      <div class="callout warn">不要用 <code>git clone</code> 重新下载来“迁移”——那会丢掉未提交/未 push 的本地工作。<code>set-url</code> 只改推送地址，不动任何本地内容。所有分支、tag 和提交历史已在迁移时完整搬到 TNAS（包括 <code>tianji_base</code> 的 <code>guangyu</code> 分支），如发现缺分支请联系管理员。</div>
+      <h3>Docker：拉取现成环境镜像</h3>
+      <p>镜像存放在 TNAS registry <code>https://192.168.3.38:5000</code>（与 Git 互不包含：镜像里没有 Git 历史，Git push 也不携带镜像）。每台新机器先做一次证书信任（见「镜像名与位置」一节），之后：</p>
+      <pre><code>docker pull 192.168.3.38:5000/tianji-base-console:0.1.0-cpu
+docker tag  192.168.3.38:5000/tianji-base-console:0.1.0-cpu tianji-base-console:0.1.0-cpu
+
+docker pull 192.168.3.38:5000/tianji-mujoco-twin:0.1.0-cpu
+docker tag  192.168.3.38:5000/tianji-mujoco-twin:0.1.0-cpu tianji-mujoco-twin:0.1.0-cpu</code></pre>
+      <p><strong>可视化浏览镜像</strong>：浏览器打开 <code>http://192.168.3.38:5001</code>（registry 网页 UI，可看仓库、tag、digest、分层大小，也能删除废弃 tag）。命令行等价：<code>curl -sk https://192.168.3.38:5000/v2/_catalog</code>；查某仓库的 tag：<code>curl -sk https://192.168.3.38:5000/v2/tianji-base-console/tags/list</code>。</p>
+      <h3>Docker：构建新镜像并发布</h3>
+      <p>只有 <code>requirements*/Dockerfile</code> 变了才需要重建；日常改 <code>.py</code> 靠 live-source 挂载，重启容器即可。</p>
+      <pre><code># Base/Web/LeRobot 环境（在 tianji_base 内）：
+cd "$WORKSPACE/tianji_base"
+scripts/console_image_bundle.sh build full     # 产出 tianji-base-console:&lt;版本&gt;-cpu
+
+# MuJoCo 环境（在 tianji-simulation 内）：
+cd "$WORKSPACE/tianji-simulation"
+scripts/run_mujoco_docker.sh --build-only      # 产出 tianji-mujoco-twin:&lt;版本&gt;-cpu</code></pre>
+      <p>个人试验版先打<strong>个人 tag</strong>（如 <code>tianji-base-console:0.1.0-dev-$(id -un)</code>），不要覆盖团队 <code>0.1.0-cpu</code>。smoke test 通过、团队确认后，往 TNAS registry 发布：</p>
+      <pre><code>IMG=tianji-base-console:0.1.0-cpu          # 或个人 tag / 新版本号
+docker tag  "$IMG" "192.168.3.38:5000/$IMG"
+docker push "192.168.3.38:5000/$IMG"</code></pre>
+      <p>TNAS registry 是唯一镜像库。旧的云端 SSH 文件仓（<code>push-ssh</code>/<code>pull-ssh</code> 到 <code>95.169.4.84</code>）已弃用；离线机器改用 <code>console_image_bundle.sh export/import</code> 走 U 盘。</p>
     </section>
 
     <section id="handoff">
@@ -445,7 +497,8 @@ scripts/sim_console_docker.sh --backend mujoco
 scripts/sim_console_docker.sh --stop
 scripts/run_mujoco_docker.sh --stop</code></pre>
       <h3>真机 Web（仅本轮唯一 operator）</h3>
-      <pre><code>cd "$WORKSPACE/tianji_base"
+      <pre><code>WORKSPACE="/srv/robotics/shared/tianji/Workspace/$(id -un)_workspace"
+cd "$WORKSPACE/tianji_base"
 scripts/real_web_dev.sh start
 scripts/open_web_gpu.sh http://127.0.0.1:8000
 scripts/real_web_dev.sh status
