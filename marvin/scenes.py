@@ -11,38 +11,41 @@ Scenes:
     pickplace  table + three 5 cm cubes for dual-arm pick-and-place
 """
 
-SCENES = ("none", "pickplace")
+# ========================================
+# MODIFICATION START: SDK_CUROBO consume shared tianji_base scene geometry
+# ========================================
+from pathlib import Path
+import sys
 
-TABLE_TOP_Z = 0.60            # table top surface height (m): low workbench, far
-                              # below the arms' travel zone so free moves never
-                              # clip the top; movLA reaches down fine
-TABLE_THICK = 0.04
-TABLE_CENTER = (0.50, 0.0)    # x, y of table center
-TABLE_HALF = (0.30, 0.45)     # half extents of the top (x, y)
-LEG_HALF = 0.03               # square leg half width
-TABLE_COLOR = (0.45, 0.30, 0.18)
+from .project_paths import resolve_tianji_base_root
 
-CUBE_SIZE = 0.05              # fits both the RAG (100 mm) and Robotiq (85 mm) stroke
-CUBE_MASS = 0.08
-CUBES = [                      # (name, position, rgb) — one under each gripper + a handover target
-    ("cube_left",   (0.38,  0.20, TABLE_TOP_Z + CUBE_SIZE / 2), (0.85, 0.15, 0.10)),
-    ("cube_right",  (0.38, -0.20, TABLE_TOP_Z + CUBE_SIZE / 2), (0.10, 0.30, 0.85)),
-    ("cube_center", (0.55,  0.00, TABLE_TOP_Z + CUBE_SIZE / 2), (0.15, 0.70, 0.20)),
-]
+TIANJI_BASE_ROOT = Path(resolve_tianji_base_root()).resolve()
+if str(TIANJI_BASE_ROOT) not in sys.path:
+    sys.path.insert(0, str(TIANJI_BASE_ROOT))
+
+from SDK_curobo.scene_config import (  # noqa: E402
+    CUBES,
+    CUBE_MASS,
+    CUBE_SIZE,
+    LEG_HALF,
+    SCENES,
+    TABLE_CENTER,
+    TABLE_COLOR,
+    TABLE_HALF,
+    TABLE_THICK,
+    TABLE_TOP_Z,
+    static_collision_boxes,
+    table_boxes,
+)
 
 
 def _table_boxes():
-    """Table as (center_xyz, half_extents_xyz) boxes: top slab + 4 legs."""
-    cx, cy = TABLE_CENTER
-    hx, hy = TABLE_HALF
-    slab_cz = TABLE_TOP_Z - TABLE_THICK / 2
-    boxes = [((cx, cy, slab_cz), (hx, hy, TABLE_THICK / 2))]
-    leg_h = (TABLE_TOP_Z - TABLE_THICK) / 2
-    for sx in (-1, 1):
-        for sy in (-1, 1):
-            boxes.append(((cx + sx * (hx - LEG_HALF), cy + sy * (hy - LEG_HALF), leg_h),
-                          (LEG_HALF, LEG_HALF, leg_h)))
-    return boxes
+    """Keep the existing simulation helper name over the shared geometry."""
+
+    return table_boxes()
+# ========================================
+# MODIFICATION END: SDK_CUROBO consume shared tianji_base scene geometry
+# ========================================
 
 
 # --------------------------------------------------------------------- mujoco

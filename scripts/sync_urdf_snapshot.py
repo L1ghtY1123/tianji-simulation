@@ -20,8 +20,15 @@ import sys
 import xml.etree.ElementTree as ET
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, REPO_ROOT)
+# ==================== SDK_CUROBO 修改开始：快照源默认定位同级 tianji_base ====================
+from marvin.project_paths import resolve_tianji_base_root
+# ==================== SDK_CUROBO 修改结束 ====================
+
 SNAPSHOT_DIR = os.path.join(REPO_ROOT, "assets", "marvin_urdf")
-DEFAULT_SOURCE = "/home/jason/tianji_base/grippers/marvin_with_grippers.urdf"
+DEFAULT_SOURCE = str(
+    resolve_tianji_base_root() / "grippers" / "marvin_with_grippers.urdf"
+)
 
 
 def sha(path):

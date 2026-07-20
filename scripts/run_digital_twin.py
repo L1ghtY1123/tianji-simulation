@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# ==================== SDK_CUROBO 修改开始：MuJoCo/cuRobo 使用当前 Conda Python ====================
 """Digital twin: a simulated Marvin driven by the UNMODIFIED vendor control stack.
 
 Starts a physics backend (Isaac Sim or MuJoCo) plus a virtual Marvin controller
@@ -10,9 +11,9 @@ would to the real robot at 192.168.1.190.
     # Isaac Sim backend (Robotiq-gripper USD; needs the Isaac python):
     $ISAACSIM_PYTHON_EXE scripts/run_digital_twin.py [--gui]
 
-    # MuJoCo backend (real RAG-gripper URDF from tianji_base; any python
-    # with `pip install mujoco numpy`, e.g. this repo's .venv-mj):
-    .venv-mj/bin/python scripts/run_digital_twin.py --backend mujoco [--gui]
+    # MuJoCo backend (activate the Conda environment containing cuRobo/MuJoCo):
+    conda activate curobo-mujoco
+    python scripts/run_digital_twin.py --backend mujoco [--gui]
 
 Then from any client on this machine/LAN (SDK completely unmodified):
     robot = Marvin_Robot(); robot.connect('<this machine IP>')
@@ -21,16 +22,23 @@ Note: the SDK's concise Connect() rejects 127.0.0.1 — use the host's LAN IP,
 or add the real robot IP to a dummy interface to run scripts 100%% untouched:
     sudo ip link add marvin0 type dummy && sudo ip addr add 192.168.1.190/32 dev marvin0 && sudo ip link set marvin0 up
 """
+# ==================== SDK_CUROBO 修改结束 ====================
 
 import argparse
 import logging
 import os
 import socket
+# ==================== SDK_CUROBO 修改开始：管理规划服务子进程 ====================
+import subprocess
+# ==================== SDK_CUROBO 修改结束 ====================
 import sys
 import threading
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, REPO_ROOT)
+# ==================== SDK_CUROBO 修改开始：启动器默认定位同级 tianji_base ====================
+from marvin.project_paths import resolve_tianji_base_root
+# ==================== SDK_CUROBO 修改结束 ====================
 
 parser = argparse.ArgumentParser()
 parser.add_argument("--backend", choices=["isaacsim", "isaac", "mujoco"], default="isaacsim",
@@ -54,6 +62,20 @@ parser.add_argument("--physics-hz", type=float, default=120.0, help="[isaacsim] 
 parser.add_argument("--state-hz", type=float, default=1000.0, help="state stream rate to the SDK")
 parser.add_argument("--duration", type=float, default=0.0, help="seconds to run (0 = until closed)")
 parser.add_argument("--quiet", action="store_true", help="do not log every SDK command")
+# ==================== SDK_CUROBO 修改开始：数字孪生管理宿主机 cuRobo 规划服务 ====================
+parser.add_argument(
+    "--no-curobo-service",
+    action="store_true",
+    help="do not start the host cuRobo planner service",
+)
+parser.add_argument("--curobo-host", default="0.0.0.0")
+parser.add_argument("--curobo-port", type=int, default=8010)
+parser.add_argument(
+    "--tianji-base",
+    default=str(resolve_tianji_base_root()),
+    help="latest tianji_base containing marvin_web.py and SDK_curobo",
+)
+# ==================== SDK_CUROBO 修改结束 ====================
 args = parser.parse_args()
 
 logging.basicConfig(level=logging.INFO, format="[%(asctime)s] %(name)s: %(message)s",
@@ -79,31 +101,88 @@ def banner(backend):
     log.info("=" * 62)
 
 
+# ==================== SDK_CUROBO 修改开始：规划服务与 MuJoCo 孪生共用启动/退出生命周期 ====================
+def start_curobo_service():
+    if args.no_curobo_service:
+        log.info("cuRobo planner service disabled; MOVLA remains available")
+        return None
+    command = [
+        sys.executable,
+        os.path.join(REPO_ROOT, "scripts", "run_curobo_planner_service.py"),
+        "--host",
+        args.curobo_host,
+        "--port",
+        str(args.curobo_port),
+        "--scene",
+        args.scene,
+        "--tianji-base",
+        args.tianji_base,
+    ]
+    try:
+        process = subprocess.Popen(command, cwd=REPO_ROOT)
+    except OSError:
+        log.exception(
+            "could not start cuRobo planner service; MOVLA twin will continue"
+        )
+        return None
+    log.info(
+        "cuRobo planner service starting on %s:%d (pid=%d)",
+        args.curobo_host,
+        args.curobo_port,
+        process.pid,
+    )
+    return process
+
+
+def stop_curobo_service(process):
+    if process is None or process.poll() is not None:
+        return
+    process.terminate()
+    try:
+        process.wait(timeout=5.0)
+    except subprocess.TimeoutExpired:
+        process.kill()
+        process.wait(timeout=2.0)
+# ==================== SDK_CUROBO 修改结束 ====================
+
+
 def main_mujoco():
+    # ==================== SDK_CUROBO 修改开始：缺少 MuJoCo 时给出 Conda 环境指引 ====================
     try:
         import mujoco  # noqa: F401
     except ImportError:
-        sys.exit("mujoco backend needs `pip install mujoco numpy` "
-                 "(e.g. use this repo's .venv-mj/bin/python)")
+        sys.exit(
+            "mujoco backend is missing from the active Conda environment; "
+            "activate curobo-mujoco and install mujoco/numpy there"
+        )
+    # ==================== SDK_CUROBO 修改结束 ====================
     from marvin.twin.controller import VirtualMarvinController
     from marvin.twin.mailbox import PhysicsMailbox
     from marvin.twin.mujoco_bridge import DEFAULT_URDF, build_marvin_model, run_twin_sim_mujoco
 
     if args.env_usd:
         log.warning("--env-usd is isaacsim-only, ignored for the mujoco backend")
-    model, act_ids = build_marvin_model(args.urdf or DEFAULT_URDF, scene=args.scene)
-    adapter = PhysicsMailbox()
-    controller = VirtualMarvinController(adapter, bind_ip=args.bind_ip,
-                                         state_hz=args.state_hz,
-                                         log_commands=not args.quiet).start()
-    banner("mujoco")
+    # ==================== SDK_CUROBO 修改开始：先启动规划服务，物理控制协议保持不变 ====================
+    curobo_process = start_curobo_service()
+    controller = None
+    # ==================== SDK_CUROBO 修改结束 ====================
     try:
+        model, act_ids = build_marvin_model(args.urdf or DEFAULT_URDF, scene=args.scene)
+        adapter = PhysicsMailbox()
+        controller = VirtualMarvinController(adapter, bind_ip=args.bind_ip,
+                                             state_hz=args.state_hz,
+                                             log_commands=not args.quiet).start()
+        banner("mujoco")
         run_twin_sim_mujoco(model, act_ids, adapter, gui=args.gui,
                             duration=args.duration, stop_event=threading.Event())
     except KeyboardInterrupt:
         pass
     finally:
-        controller.stop()
+        if controller is not None:
+            controller.stop()
+        # ==================== SDK_CUROBO 修改开始：关闭孪生时回收规划服务子进程 ====================
+        stop_curobo_service(curobo_process)
+        # ==================== SDK_CUROBO 修改结束 ====================
 
 
 def main_isaac():
