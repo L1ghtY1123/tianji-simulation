@@ -266,7 +266,7 @@ run_twin() {
     --stop-timeout "$STOP_SECONDS"
     --env HOME=/tmp
   )
-  twin_args=(--bind-ip 0.0.0.0 --scene "$SCENE")
+  twin_args=(--bind-ip 0.0.0.0 --scene "$SCENE" --no-curobo-service)   # cuRobo 由 Web 控制台带起,twin 只做物理
 
   configure_gpu docker_args
 
@@ -276,6 +276,11 @@ run_twin() {
       --volume "$SIM_ROOT:$SIM_ROOT:ro"
       --workdir "$SIM_ROOT"
     )
+    # scenes.py 的 pickplace 几何来自 tianji_base/SDK_curobo.scene_config —— 挂载同级 tianji_base 只读
+    _tb="$(cd -- "$SIM_ROOT/.." && pwd -P)/tianji_base"
+    if [[ -d "$_tb/SDK_curobo" ]]; then
+      docker_args+=(--volume "$_tb:$_tb:ro" --env "TIANJI_BASE_ROOT=$_tb")
+    fi
     log "source: live mount from $SIM_ROOT (Python edits need no rebuild)"
   else
     docker_args+=(--label tianji.mujoco-twin.source=image)

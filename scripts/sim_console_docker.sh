@@ -47,6 +47,8 @@ readonly CONTAINER="${TIANJI_SIM_DOCKER_CONTAINER:-marvin-web-sim}"
 readonly IMAGE_OVERRIDE="${TIANJI_SIM_DOCKER_IMAGE:-}"
 readonly RUNTIME_SCHEMA=full-image-live-source-v1
 IMAGE="$IMAGE_OVERRIDE"
+ENABLE_CUROBO=0
+CUROBO_GPU=""
 RUN_USER="$(id -un)"
 OWNER_UID="$(id -u)"
 readonly RUN_USER OWNER_UID
@@ -115,6 +117,7 @@ host Isaac twin, with its bridge-only camera proxy.  MuJoCo defaults to a
 robot-only console and does not require an Isaac camera endpoint.
 
   --backend isaac|mujoco    twin used by this console (default: isaac)
+  --with-curobo             用 cuRobo GPU 镜像并挂载 GPU（仿真也能用 cuRobo 规划）
   --camera-mode isaac|none  camera source; default follows backend
                             (isaac -> isaac, mujoco -> none)
   --stop                    stop/remove $CONTAINER and managed camera proxy
@@ -158,6 +161,11 @@ resolve_image() {
   [[ "$version" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]] || \
     die "invalid base console image version in $version_file: $version"
   IMAGE="tianji-base-console:${version}-cpu"
+  if ((ENABLE_CUROBO == 1)); then
+    IMAGE="tianji-base-console:${version}-curobo"
+    CUROBO_GPU=1
+    log "cuRobo:使用 GPU 镜像 $IMAGE（marvin_web 自动带起规划服务）"
+  fi
 }
 
 parse_args() {
@@ -179,6 +187,10 @@ parse_args() {
         ;;
       --camera-mode=*)
         CAMERA_MODE=${1#*=}
+        shift
+        ;;
+      --with-curobo)
+        ENABLE_CUROBO=1
         shift
         ;;
       --stop)
@@ -641,7 +653,7 @@ start_container() {
   fi
 
   log "starting $CONTAINER at $CONTAINER_IP on the internal-only network ($BACKEND, cameras=$CAMERA_MODE)"
-  docker run --detach \
+  docker run --detach ${CUROBO_GPU:+--gpus all} \
     --name "$CONTAINER" \
     --label tianji.sim-console=true \
     --label "tianji.sim-console.owner-uid=$OWNER_UID" \
