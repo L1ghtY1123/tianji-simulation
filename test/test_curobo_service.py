@@ -115,6 +115,62 @@ def test_simulation_reexports_stable_canonical_service_and_scene():
         )
 
 
+def test_simulation_canonical_service_dispatches_axis_linear_contract():
+    import marvin.curobo_service as simulation_service
+    from SDK_curobo.contracts import PlanAxisLinearRequest, TrajectoryResult
+
+    class FakeToolApi:
+        def __init__(self):
+            self.request = None
+
+        def plan_axis_linear(self, request):
+            self.request = request
+            return TrajectoryResult.create(
+                points_deg=[[float(index)] * 7 for index in range(6)],
+                joint_names=[f"joint_{index}" for index in range(7)],
+                sample_dt_s=0.02,
+                planning_time_s=0.01,
+                position_error_m=0.0,
+                rotation_error_rad=0.0,
+            )
+
+        def plan_to_pose(self, request):
+            raise AssertionError("axis-linear dispatch must not call plan_to_pose")
+
+        def solve_ik(self, request):
+            raise AssertionError("axis-linear dispatch must not call solve_ik")
+
+        def health(self):
+            raise AssertionError("axis-linear dispatch must not call health")
+
+    adapter = SimpleNamespace(plan_request_from_xyzabc=lambda **kwargs: None)
+    tool_api = FakeToolApi()
+    registry = simulation_service.PlannerRegistry(
+        tool_api=tool_api,
+        adapters={"A": adapter, "B": adapter},
+        warmup=False,
+    )
+    response = registry.plan_axis_linear({
+        "arm": "a",
+        "start_joints_deg": [0.0] * 7,
+        "reference_frame": "TOOL",
+        "axis": "Z",
+        "distance_m": -0.125,
+        "vel_mm_s": 300,
+        "acc_mm_s2": 200,
+        "freq_hz": 50,
+        "max_attempts": 8,
+    })
+
+    assert isinstance(tool_api.request, PlanAxisLinearRequest)
+    assert tool_api.request.arm == "A"
+    assert tool_api.request.reference_frame == "tool"
+    assert tool_api.request.axis == "z"
+    assert tool_api.request.distance_m == -0.125
+    assert response["planner"] == "curobo"
+    assert response["point_count"] == 6
+
+
 def test_mujoco_and_curobo_use_the_same_shared_table_definition():
     from marvin import scenes
     from SDK_curobo import scene_config
