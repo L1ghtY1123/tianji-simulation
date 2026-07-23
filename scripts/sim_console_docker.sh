@@ -24,6 +24,16 @@ SIM_ROOT="$(cd -- "$SCRIPT_DIR/.." && pwd -P)"
 WORKSPACE_ROOT="$(cd -- "$SIM_ROOT/.." && pwd -P)"
 readonly SCRIPT_DIR SIM_ROOT WORKSPACE_ROOT
 readonly BASE_ROOT="${TIANJI_BASE_ROOT:-$WORKSPACE_ROOT/tianji_base}"
+# ========================================
+# MODIFICATION START: locate the checked-out cuRobo V2 Python package
+# ========================================
+readonly CUROBO_ROOT="${TIANJI_CUROBO_ROOT:-$WORKSPACE_ROOT/curobo}"
+readonly CUROBO_PYTHON_ROOT=/opt/tianji-curobo
+CUROBO_MOUNT_ARGS=()
+CUROBO_ENV_ARGS=()
+# ========================================
+# MODIFICATION END: locate the checked-out cuRobo V2 Python package
+# ========================================
 
 # 团队约定:TNAS 挂载存在时,LeRobot 采集数据默认直写 NAS(PC 不留数据)。
 # 显式 export TIANJI_DATA_DIR 可覆盖;NAS 未挂载则数据落在 checkout 的 data/。
@@ -45,7 +55,13 @@ readonly CONTAINER_IP="${TIANJI_SIM_CONSOLE_IP:-172.30.0.2}"
 readonly MUJOCO_IP="${TIANJI_MUJOCO_IP:-172.30.0.3}"
 readonly CONTAINER="${TIANJI_SIM_DOCKER_CONTAINER:-marvin-web-sim}"
 readonly IMAGE_OVERRIDE="${TIANJI_SIM_DOCKER_IMAGE:-}"
-readonly RUNTIME_SCHEMA=full-image-live-source-v1
+# ========================================
+# MODIFICATION START: invalidate containers that lack the cuRobo V2 source mount
+# ========================================
+readonly RUNTIME_SCHEMA=full-image-live-source-v2
+# ========================================
+# MODIFICATION END: invalidate containers that lack the cuRobo V2 source mount
+# ========================================
 IMAGE="$IMAGE_OVERRIDE"
 ENABLE_CUROBO=0
 CUROBO_GPU=""
@@ -107,6 +123,9 @@ die() {
 
 usage() {
   local image_description=${IMAGE_OVERRIDE:-'tianji-base-console:<docker/VERSION>-cpu'}
+  # ========================================
+  # MODIFICATION START: document the cuRobo V2 source override
+  # ========================================
   cat <<EOF
 Usage: $(basename "$0") [--backend isaac|mujoco] [--camera-mode isaac|none]
        $(basename "$0") --stop
@@ -131,6 +150,7 @@ Examples:
 
 Optional environment overrides:
   TIANJI_BASE_ROOT             tianji_base checkout (default: $BASE_ROOT)
+  TIANJI_CUROBO_ROOT           cuRobo V2 checkout (default: $CUROBO_ROOT)
   TIANJI_SIM_BACKEND           isaac or mujoco
   TIANJI_SIM_CAMERA_MODE       auto, isaac, or none
   TIANJI_SIM_ROBOT_IP          IP shown for the twin (advanced override)
@@ -147,6 +167,9 @@ Optional environment overrides:
   TIANJI_WEB_WAIT_SECONDS      marvin_web readiness timeout (default: 45)
   TIANJI_WEB_STOP_SECONDS      graceful recorder shutdown timeout (default: 150)
 EOF
+  # ========================================
+  # MODIFICATION END: document the cuRobo V2 source override
+  # ========================================
 }
 
 resolve_image() {
@@ -164,7 +187,21 @@ resolve_image() {
   if ((ENABLE_CUROBO == 1)); then
     IMAGE="tianji-base-console:${version}-curobo"
     CUROBO_GPU=1
-    log "cuRobo:使用 GPU 镜像 $IMAGE（marvin_web 自动带起规划服务）"
+    # ========================================
+    # MODIFICATION START: mount cuRobo V2 instead of the stale image package
+    # ========================================
+    [[ -f "$CUROBO_ROOT/curobo/types.py" ]] || \
+      die "cuRobo V2 source not found at $CUROBO_ROOT/curobo/types.py (set TIANJI_CUROBO_ROOT)"
+    CUROBO_MOUNT_ARGS=(
+      --volume "$CUROBO_ROOT/curobo:$CUROBO_PYTHON_ROOT/curobo:ro"
+    )
+    CUROBO_ENV_ARGS=(
+      --env "PYTHONPATH=$CUROBO_PYTHON_ROOT:$BASE_ROOT"
+    )
+    log "cuRobo:使用 GPU 镜像 $IMAGE + V2 源码 $CUROBO_ROOT"
+    # ========================================
+    # MODIFICATION END: mount cuRobo V2 instead of the stale image package
+    # ========================================
   fi
 }
 
@@ -566,8 +603,20 @@ check_container_dependencies() {
   if [[ "$CAMERA_MODE" == isaac ]]; then
     python_check+=$'from marvin_sim_cameras import SimCameraClient\n'
   fi
+  # ========================================
+  # MODIFICATION START: reject cuRobo images that cannot load the V2 constrained API
+  # ========================================
+  if ((ENABLE_CUROBO == 1)); then
+    python_check+=$'from curobo.types import ToolPoseCriteria\n'
+  fi
+  # ========================================
+  # MODIFICATION END: reject cuRobo images that cannot load the V2 constrained API
+  # ========================================
   python_check+=$'print("dependency import check: ok")\n'
   log "checking image Python dependencies and mounted vendor SDK in an offline container"
+  # ========================================
+  # MODIFICATION START: validate against the mounted cuRobo V2 package
+  # ========================================
   if ! docker run --rm --network none \
       --entrypoint /usr/local/bin/python \
       --user "$(id -u):$(id -g)" \
@@ -576,6 +625,8 @@ check_container_dependencies() {
       --env LOGNAME="$RUN_USER" \
       --env XDG_CACHE_HOME=/tmp/.cache \
       --env PYTHONDONTWRITEBYTECODE=1 \
+      "${CUROBO_MOUNT_ARGS[@]}" \
+      "${CUROBO_ENV_ARGS[@]}" \
       --volume "$BASE_ROOT:$BASE_ROOT:ro" \
       --workdir "$BASE_ROOT" \
       "$IMAGE" \
@@ -583,6 +634,9 @@ check_container_dependencies() {
     die "the $IMAGE runtime is missing required console/collector or vendor dependencies;" \
       "see the import error above"
   fi
+  # ========================================
+  # MODIFICATION END: validate against the mounted cuRobo V2 package
+  # ========================================
 }
 
 validate_running_container() {
@@ -653,6 +707,9 @@ start_container() {
   fi
 
   log "starting $CONTAINER at $CONTAINER_IP on the internal-only network ($BACKEND, cameras=$CAMERA_MODE)"
+  # ========================================
+  # MODIFICATION START: run Web and planner with the mounted cuRobo V2 package
+  # ========================================
   docker run --detach ${CUROBO_GPU:+--gpus all} \
     --name "$CONTAINER" \
     --label tianji.sim-console=true \
@@ -671,6 +728,8 @@ start_container() {
     --env XDG_CACHE_HOME=/tmp/.cache \
     --env PYTHONUNBUFFERED=1 \
     --env PYTHONDONTWRITEBYTECODE=1 \
+    "${CUROBO_MOUNT_ARGS[@]}" \
+    "${CUROBO_ENV_ARGS[@]}" \
     "${DATA_MOUNT_ARGS[@]}" \
     --volume "$BASE_ROOT:$BASE_ROOT" \
     --workdir "$BASE_ROOT" \
@@ -678,6 +737,9 @@ start_container() {
     "$IMAGE" \
     "${web_command[@]}" >/dev/null
   STARTED_CONTAINER=1
+  # ========================================
+  # MODIFICATION END: run Web and planner with the mounted cuRobo V2 package
+  # ========================================
 }
 
 wait_for_web() {

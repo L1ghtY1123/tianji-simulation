@@ -33,33 +33,50 @@ def test_runtime_files_have_no_legacy_home_directory_dependencies():
     assert failures == {}
 
 
-def test_docker_console_uses_active_conda_and_simulation_network_defaults():
+# ========================================
+# MODIFICATION START: require a Docker-only console runtime
+# ========================================
+def test_docker_console_uses_image_runtime_and_simulation_network_defaults():
     source = (
         SIMULATION_ROOT / "scripts" / "sim_console_docker.sh"
     ).read_text(encoding="utf-8")
 
     assert 'BASH_SOURCE[0]' in source
     assert 'TIANJI_BASE_ROOT' in source
-    assert 'CONDA_PREFIX' in source
-    assert '$CONDA_PREFIX:$CONDA_PREFIX:ro' in source
-    assert '$CONDA_PREFIX/bin/python' in source
-    assert 'import fcl, flask, meshcat, numpy, trimesh, yourdfpy' in source
+    assert 'CONDA_PREFIX' not in source
+    assert 'tianji-base-console:${version}-cpu' in source
+    assert '--entrypoint /usr/local/bin/python' in source
+    assert 'docker run --detach ${CUROBO_GPU:+--gpus all}' in source
     assert "/home/" not in source
     assert '.venv' not in source
     assert 'TIANJI_WEB_SITE_PACKAGES' not in source
-    assert 'MARVIN_DEFAULT_ROBOT_IP="172.30.0.1"' in source
-    assert 'CUROBO_PLANNER_URL="http://172.30.0.1:8010"' in source
-    assert (
-        'NO_PROXY="localhost,127.0.0.1,::1,172.30.0.1,172.30.0.2"'
-        in source
-    )
-    assert (
-        'no_proxy="localhost,127.0.0.1,::1,172.30.0.1,172.30.0.2"'
-        in source
-    )
+    assert '--network "$NET" --ip "$CONTAINER_IP"' in source
+    assert '--default-robot-ip "$ROBOT_IP"' in source
+    assert '--cap-drop ALL' in source
+    assert '--workdir "$BASE_ROOT"' in source
     assert '--no-cameras' in source
 
 
+# ========================================
+# MODIFICATION END: require a Docker-only console runtime
+# ========================================
+# ========================================
+# MODIFICATION START: require the simulation console to load cuRobo V2 source
+# ========================================
+def test_curobo_console_mounts_v2_source_and_checks_required_api():
+    source = (
+        SIMULATION_ROOT / "scripts" / "sim_console_docker.sh"
+    ).read_text(encoding="utf-8")
+
+    assert "TIANJI_CUROBO_ROOT" in source
+    assert "$CUROBO_ROOT/curobo:$CUROBO_PYTHON_ROOT/curobo:ro" in source
+    assert "PYTHONPATH=$CUROBO_PYTHON_ROOT:$BASE_ROOT" in source
+    assert "from curobo.types import ToolPoseCriteria" in source
+
+
+# ========================================
+# MODIFICATION END: require the simulation console to load cuRobo V2 source
+# ========================================
 def test_conda_console_launcher_delegates_to_isolated_sim_console():
     launcher = SIMULATION_ROOT / "scripts" / "sim_console_conda.sh"
 
