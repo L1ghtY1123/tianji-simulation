@@ -58,7 +58,19 @@ parser.add_argument("--env-usd", default=None,
                          "'Isaac/Environments/Simple_Room/simple_room.usd'")
 parser.add_argument("--bind-ip", default="0.0.0.0", help="interface for the controller UDP socket")
 parser.add_argument("--physics-hz", type=float, default=120.0, help="[isaacsim] sim step rate "
-                    "(mujoco runs at its 500 Hz model timestep)")
+                    "(ignored by the mujoco backend)")
+# ========================================
+# MODIFICATION START: expose the provisional MuJoCo low-level control rate
+# ========================================
+parser.add_argument(
+    "--mujoco-control-hz",
+    type=float,
+    default=1000.0,
+    help="[mujoco] low-level PD/physics rate (default: 1000 Hz)",
+)
+# ========================================
+# MODIFICATION END: expose the provisional MuJoCo low-level control rate
+# ========================================
 parser.add_argument("--state-hz", type=float, default=1000.0, help="state stream rate to the SDK")
 parser.add_argument("--duration", type=float, default=0.0, help="seconds to run (0 = until closed)")
 parser.add_argument("--quiet", action="store_true", help="do not log every SDK command")
@@ -180,7 +192,17 @@ def main_mujoco():
     controller = None
     # ==================== SDK_CUROBO 修改结束 ====================
     try:
-        model, act_ids = build_marvin_model(args.urdf or DEFAULT_URDF, scene=args.scene)
+        # ========================================
+        # MODIFICATION START: pass the explicit MuJoCo low-level control rate
+        # ========================================
+        model, act_ids = build_marvin_model(
+            args.urdf or DEFAULT_URDF,
+            scene=args.scene,
+            control_hz=args.mujoco_control_hz,
+        )
+        # ========================================
+        # MODIFICATION END: pass the explicit MuJoCo low-level control rate
+        # ========================================
         adapter = PhysicsMailbox()
         controller = VirtualMarvinController(adapter, bind_ip=args.bind_ip,
                                              state_hz=args.state_hz,

@@ -61,7 +61,7 @@ GRIPPER_CLOSED_RAD = 0.767   # RAG100-050 pads touching (same as viewer3d.py)
 ARM_KP = np.full(7, 4000.0)
 ARM_KD = np.full(7, 400.0)
 GRIP_KP, GRIP_KV, GRIP_FORCE = 200.0, 10.0, 200.0
-TIMESTEP = 0.002             # 500 Hz physics
+DEFAULT_MUJOCO_CONTROL_HZ = 1000.0
 # ========================================
 # MODIFICATION END: explicit arm PD gains and URDF torque limits
 # ========================================
@@ -106,7 +106,15 @@ def _arm_effort_limits(urdf_root):
 # ========================================
 
 
-def build_marvin_model(urdf_path=DEFAULT_URDF, self_collision=False, scene="none"):
+# ========================================
+# MODIFICATION START: make the low-level MuJoCo control rate explicit
+# ========================================
+def build_marvin_model(
+    urdf_path=DEFAULT_URDF,
+    self_collision=False,
+    scene="none",
+    control_hz=DEFAULT_MUJOCO_CONTROL_HZ,
+):
     """URDF -> compiled MjModel with actuators + mimic couplings.
 
     scene: "none" (robot only) or a name from marvin.scenes (e.g. "pickplace"
@@ -117,6 +125,13 @@ def build_marvin_model(urdf_path=DEFAULT_URDF, self_collision=False, scene="none
     the 14 arm joints and 2 gripper drivers.
     """
     import mujoco
+
+    try:
+        control_hz = float(control_hz)
+    except (TypeError, ValueError) as exc:
+        raise ValueError("control_hz must be a positive finite number") from exc
+    if not np.isfinite(control_hz) or control_hz <= 0.0:
+        raise ValueError("control_hz must be a positive finite number")
 
     urdf_path = os.path.abspath(urdf_path)
     urdf_dir = os.path.dirname(urdf_path)
@@ -205,7 +220,7 @@ def build_marvin_model(urdf_path=DEFAULT_URDF, self_collision=False, scene="none
         else:
             raise ValueError(f"unknown scene {scene!r} (choose from {scenes.SCENES})")
 
-    spec.option.timestep = TIMESTEP
+    spec.option.timestep = 1.0 / control_hz
     spec.option.integrator = mujoco.mjtIntegrator.mjINT_IMPLICITFAST
     # elliptic cones + impratio + noslip: without these, a grasped object
     # creeps tangentially out of the pads during transport (soft-contact drift)
@@ -220,6 +235,9 @@ def build_marvin_model(urdf_path=DEFAULT_URDF, self_collision=False, scene="none
     log.info("MuJoCo model from %s (%s): nq=%d nu=%d neq=%d (%d mimic couplings)",
              urdf_path, src, model.nq, model.nu, model.neq, len(mimics))
     return model, act_ids
+# ========================================
+# MODIFICATION END: make the low-level MuJoCo control rate explicit
+# ========================================
 
 
 def run_twin_sim_mujoco(model, act_ids, adapter, gui=False, duration=0.0, stop_event=None):

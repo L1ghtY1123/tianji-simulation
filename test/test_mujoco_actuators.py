@@ -73,6 +73,16 @@ class MujocoActuatorTests(unittest.TestCase):
                 -GRIP_KV,
             )
 
+    def test_control_rate_sets_compiled_timestep(self):
+        model, _ = build_marvin_model(scene="none", control_hz=800.0)
+        self.assertAlmostEqual(model.opt.timestep, 0.00125, places=12)
+
+    def test_control_rate_must_be_positive_and_finite(self):
+        for invalid in (0.0, -1.0, float("nan"), float("inf")):
+            with self.subTest(control_hz=invalid):
+                with self.assertRaisesRegex(ValueError, "control_hz"):
+                    build_marvin_model(scene="none", control_hz=invalid)
+
 
 if __name__ == "__main__":
     unittest.main()
