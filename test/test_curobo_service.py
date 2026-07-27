@@ -126,6 +126,16 @@ def test_simulation_canonical_service_dispatches_axis_linear_contract():
         def plan_axis_linear(self, request):
             self.request = request
             return TrajectoryResult.create(
+                # ========================================
+                # MODIFICATION START: satisfy current source-trajectory contract
+                # ========================================
+                curobo_points_deg=[
+                    [float(index)] * 7 for index in range(6)
+                ],
+                curobo_sample_dt_s=0.02,
+                # ========================================
+                # MODIFICATION END: satisfy current source-trajectory contract
+                # ========================================
                 points_deg=[[float(index)] * 7 for index in range(6)],
                 joint_names=[f"joint_{index}" for index in range(7)],
                 sample_dt_s=0.02,
