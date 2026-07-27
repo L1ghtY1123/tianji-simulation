@@ -29,6 +29,13 @@ import numpy as np
 
 # ==================== SDK_CUROBO 修改开始：实时 URDF 默认定位同级 tianji_base ====================
 from ..project_paths import resolve_tianji_base_root
+# ========================================
+# MODIFICATION START: use explicit standard joint torque PD
+# ========================================
+from .pd_control import joint_pd_torque
+# ========================================
+# MODIFICATION END: use explicit standard joint torque PD
+# ========================================
 # ==================== SDK_CUROBO 修改结束 ====================
 
 log = logging.getLogger("marvin.twin")
@@ -48,9 +55,16 @@ ARM_JOINTS = [[f"Joint{i}_L" for i in range(1, 8)], [f"Joint{i}_R" for i in rang
 GRIP_DRIVERS = ["gripL_finger_joint", "gripR_finger_joint"]
 GRIPPER_CLOSED_RAD = 0.767   # RAG100-050 pads touching (same as viewer3d.py)
 
-ARM_KP, ARM_KV, ARM_FORCE = 4000.0, 400.0, 500.0
+# ========================================
+# MODIFICATION START: explicit arm PD gains and URDF torque limits
+# ========================================
+ARM_KP = np.full(7, 4000.0)
+ARM_KD = np.full(7, 400.0)
 GRIP_KP, GRIP_KV, GRIP_FORCE = 200.0, 10.0, 200.0
 TIMESTEP = 0.002             # 500 Hz physics
+# ========================================
+# MODIFICATION END: explicit arm PD gains and URDF torque limits
+# ========================================
 
 
 def _resolve_mesh(pkg_path, urdf_dir):
@@ -63,6 +77,33 @@ def _resolve_mesh(pkg_path, urdf_dir):
             return cand
     raise FileNotFoundError(f"mesh not found for {pkg_path!r} "
                             f"(searched under {os.path.dirname(urdf_dir)} and {urdf_dir})")
+
+
+# ========================================
+# MODIFICATION START: obtain per-axis torque limits from the source URDF
+# ========================================
+def _arm_effort_limits(urdf_root):
+    arm_names = set(ARM_JOINTS[0]) | set(ARM_JOINTS[1])
+    effort_by_name = {}
+    for joint in urdf_root.iter("joint"):
+        name = joint.get("name")
+        if name not in arm_names:
+            continue
+        limit = joint.find("limit")
+        if limit is None or limit.get("effort") is None:
+            raise ValueError(f"arm joint {name!r} has no URDF effort limit")
+        effort = float(limit.get("effort"))
+        if not np.isfinite(effort) or effort <= 0.0:
+            raise ValueError(f"arm joint {name!r} has invalid effort limit {effort!r}")
+        effort_by_name[name] = effort
+
+    missing = arm_names - effort_by_name.keys()
+    if missing:
+        raise ValueError(f"URDF is missing arm joints: {sorted(missing)}")
+    return effort_by_name
+# ========================================
+# MODIFICATION END: obtain per-axis torque limits from the source URDF
+# ========================================
 
 
 def build_marvin_model(urdf_path=DEFAULT_URDF, self_collision=False, scene="none"):
@@ -81,6 +122,14 @@ def build_marvin_model(urdf_path=DEFAULT_URDF, self_collision=False, scene="none
     urdf_dir = os.path.dirname(urdf_path)
     tree = ET.parse(urdf_path)
     root = tree.getroot()
+
+    # ========================================
+    # MODIFICATION START: preserve URDF torque limits before MuJoCo compilation
+    # ========================================
+    arm_effort = _arm_effort_limits(root)
+    # ========================================
+    # MODIFICATION END: preserve URDF torque limits before MuJoCo compilation
+    # ========================================
 
     for mesh in root.iter("mesh"):
         fn = mesh.get("filename")
@@ -108,18 +157,32 @@ def build_marvin_model(urdf_path=DEFAULT_URDF, self_collision=False, scene="none
         j.damping = np.array([[damping], [0.0], [0.0]])   # per-DOF in mujoco>=3.10
         j.armature = armature
 
-    servos = [(n, ARM_KP, ARM_KV, ARM_FORCE) for n in ARM_JOINTS[0] + ARM_JOINTS[1]]
-    servos += [(n, GRIP_KP, GRIP_KV, GRIP_FORCE) for n in GRIP_DRIVERS]
-    for name, kp, kv, frc in servos:
+    # ========================================
+    # MODIFICATION START: arm motors accept torque; grippers retain position servos
+    # ========================================
+    for name in ARM_JOINTS[0] + ARM_JOINTS[1]:
         a = spec.add_actuator()
         a.name = "act_" + name
         a.target = name
         a.trntype = mujoco.mjtTrn.mjTRN_JOINT
         a.gaintype = mujoco.mjtGain.mjGAIN_FIXED
-        a.gainprm[0] = kp
+        a.gainprm[0] = 1.0
+        a.biastype = mujoco.mjtBias.mjBIAS_NONE
+        a.forcerange = [-arm_effort[name], arm_effort[name]]
+
+    for name in GRIP_DRIVERS:
+        a = spec.add_actuator()
+        a.name = "act_" + name
+        a.target = name
+        a.trntype = mujoco.mjtTrn.mjTRN_JOINT
+        a.gaintype = mujoco.mjtGain.mjGAIN_FIXED
+        a.gainprm[0] = GRIP_KP
         a.biastype = mujoco.mjtBias.mjBIAS_AFFINE
-        a.biasprm[0], a.biasprm[1], a.biasprm[2] = 0.0, -kp, -kv
-        a.forcerange = [-frc, frc]
+        a.biasprm[0], a.biasprm[1], a.biasprm[2] = 0.0, -GRIP_KP, -GRIP_KV
+        a.forcerange = [-GRIP_FORCE, GRIP_FORCE]
+    # ========================================
+    # MODIFICATION END: arm motors accept torque; grippers retain position servos
+    # ========================================
 
     for follower, driver, mult, off in mimics:
         e = spec.add_equality()
@@ -204,13 +267,31 @@ def run_twin_sim_mujoco(model, act_ids, adapter, gui=False, duration=0.0, stop_e
                 break
             if viewer is not None and not viewer.is_running():
                 break
-            targets, grips = adapter.consume()
+            # ========================================
+            # MODIFICATION START: compute explicit arm torque from 50 Hz q/qd references
+            # ========================================
+            targets, target_velocities, grips = adapter.consume()
             for i in (0, 1):
                 if targets[i] is not None:
-                    data.ctrl[arm_act[i]] = np.radians(targets[i])
+                    desired_velocity = target_velocities[i]
+                    if desired_velocity is None:
+                        desired_velocity = np.zeros(7)
+                    torque_limits = model.actuator_forcerange[arm_act[i], 1]
+                    data.ctrl[arm_act[i]] = joint_pd_torque(
+                        q_des_rad=np.radians(targets[i]),
+                        qd_des_rad_s=np.radians(desired_velocity),
+                        q_rad=data.qpos[arm_q[i]],
+                        qd_rad_s=data.qvel[arm_v[i]],
+                        kp=ARM_KP,
+                        kd=ARM_KD,
+                        torque_limit=torque_limits,
+                    )
                 if grips[i] != last_grip[i]:
                     data.ctrl[grip_act[i]] = GRIPPER_CLOSED_RAD * (1.0 - grips[i])
                     last_grip[i] = grips[i]
+            # ========================================
+            # MODIFICATION END: compute explicit arm torque from 50 Hz q/qd references
+            # ========================================
             mujoco.mj_step(model, data)
             adapter.publish_state(*read_state())
             if viewer is not None and steps % render_every == 0:
