@@ -6,7 +6,13 @@ and streams b'FX'+DCSS state frames back to the client's :4730.
 
 The physics adapter must provide (thread-safe, non-blocking):
     get_joint_state() -> (pos_deg, vel_deg)   # numpy arrays shaped (2, 7), arms A,B
-    set_joint_target(arm_idx, pos_deg_7)      # position-follow target
+    # ========================================
+    # MODIFICATION START: document standard PD trajectory reference transport
+    # ========================================
+    set_joint_target(arm_idx, pos_deg_7, vel_deg_s_7)
+    # ========================================
+    # MODIFICATION END: document standard PD trajectory reference transport
+    # ========================================
     set_gripper_fraction(arm_idx, fraction)   # 0.0 closed .. 1.0 open (optional)
 """
 
@@ -29,6 +35,45 @@ LOW_SPEED_DEG_S = 0.5   # all-joints threshold for m_LowSpdFlag
 CONTROLLER_VERSION = 100343
 
 
+# ========================================
+# MODIFICATION START: derive desired velocity from 50 Hz trajectory points
+# ========================================
+def trajectory_velocity_deg_s(points, index, sample_dt_s=TRAJ_DT):
+    """Return the sampled trajectory derivative at one original point."""
+
+    trajectory = np.asarray(points, dtype=np.float64)
+    if (
+        trajectory.ndim != 2
+        or trajectory.shape[0] < 1
+        or trajectory.shape[1:] != (7,)
+        or not np.isfinite(trajectory).all()
+    ):
+        raise ValueError("trajectory points must have shape N x 7 and be finite")
+    if (
+        isinstance(index, bool)
+        or not isinstance(index, (int, np.integer))
+        or index < 0
+        or index >= len(trajectory)
+    ):
+        raise ValueError("trajectory index is out of range")
+    try:
+        sample_dt = float(sample_dt_s)
+    except (TypeError, ValueError, OverflowError) as error:
+        raise ValueError("trajectory sample period must be positive and finite") from error
+    if not np.isfinite(sample_dt) or sample_dt <= 0.0:
+        raise ValueError("trajectory sample period must be positive and finite")
+    if len(trajectory) == 1:
+        return np.zeros(7, dtype=np.float64)
+    if index == 0:
+        return (trajectory[1] - trajectory[0]) / sample_dt
+    if index == len(trajectory) - 1:
+        return (trajectory[-1] - trajectory[-2]) / sample_dt
+    return (trajectory[index + 1] - trajectory[index - 1]) / (2.0 * sample_dt)
+# ========================================
+# MODIFICATION END: derive desired velocity from 50 Hz trajectory points
+# ========================================
+
+
 class _ArmState:
     def __init__(self):
         self.cur_state = 0            # 0 idle, 1 position, 2 pvt, 3 torque, 4 release
@@ -44,6 +89,13 @@ class _ArmState:
         self.traj_points = []         # list of np.array(7) deg
         self.traj_state = 0           # 0 none, 1 receiving, 2 received, >=3 running
         self.traj_play_idx = 0.0
+        # ========================================
+        # MODIFICATION START: update physics only on 50 Hz point transitions
+        # ========================================
+        self.traj_last_idx = -1
+        # ========================================
+        # MODIFICATION END: update physics only on 50 Hz point transitions
+        # ========================================
 
 
 class VirtualMarvinController:
@@ -167,7 +219,17 @@ class VirtualMarvinController:
             joints = np.frombuffer(payload, dtype="<f4", count=7, offset=off).copy()
             if arm.cur_state in (1, 3):
                 arm.joint_cmd = joints
-                self.physics.set_joint_target(arm_idx, joints)
+                # ========================================
+                # MODIFICATION START: make direct position commands static PD targets
+                # ========================================
+                self.physics.set_joint_target(
+                    arm_idx,
+                    joints,
+                    np.zeros(7, dtype=np.float64),
+                )
+                # ========================================
+                # MODIFICATION END: make direct position commands static PD targets
+                # ========================================
                 if self.log_commands:
                     log.info("arm %s joint cmd: %s", name, np.round(joints, 2))
             else:
@@ -200,11 +262,31 @@ class VirtualMarvinController:
             if arm.traj_state == 2 and arm.traj_points:
                 arm.traj_state = 3
                 arm.traj_play_idx = 0.0
+                # ========================================
+                # MODIFICATION START: start 50 Hz playback from the first point
+                # ========================================
+                arm.traj_last_idx = -1
+                # ========================================
+                # MODIFICATION END: start 50 Hz playback from the first point
+                # ========================================
                 if self.log_commands:
                     log.info("arm %s trajectory playback started", name)
         elif base == P.CMD_STOP_TRAJ:
             arm.traj_state = 0
             arm.traj_points = []
+            # ========================================
+            # MODIFICATION START: stop with a zero desired joint velocity
+            # ========================================
+            arm.traj_last_idx = -1
+            if arm.joint_cmd is not None:
+                self.physics.set_joint_target(
+                    arm_idx,
+                    arm.joint_cmd,
+                    np.zeros(7, dtype=np.float64),
+                )
+            # ========================================
+            # MODIFICATION END: stop with a zero desired joint velocity
+            # ========================================
         elif base in (P.CMD_SET_TOOL, P.CMD_SET_CART_KD, P.CMD_SET_ZERO_SP,
                       P.CMD_SET_FORCE_PIDUL, P.CMD_SET_FORCE_CMD, P.CMD_SET_PVT_CMD,
                       P.CMD_SET_ESTVEL_STEPS):
@@ -219,7 +301,17 @@ class VirtualMarvinController:
             # entering a follow mode: hold current pose until a command arrives
             pos_deg, _ = self.physics.get_joint_state()
             arm.joint_cmd = pos_deg[arm_idx].copy()
-            self.physics.set_joint_target(arm_idx, arm.joint_cmd)
+            # ========================================
+            # MODIFICATION START: enter follow mode with a stationary reference
+            # ========================================
+            self.physics.set_joint_target(
+                arm_idx,
+                arm.joint_cmd,
+                np.zeros(7, dtype=np.float64),
+            )
+            # ========================================
+            # MODIFICATION END: enter follow mode with a stationary reference
+            # ========================================
         arm.cur_state = state
         if self.log_commands:
             names = {0: "IDLE(servo off)", 1: "POSITION", 2: "PVT", 3: "TORQUE", 4: "RELEASE"}
@@ -278,12 +370,43 @@ class VirtualMarvinController:
             if idx >= len(arm.traj_points):
                 target = arm.traj_points[-1]
                 arm.traj_state = 0
+                # ========================================
+                # MODIFICATION START: hold the final point with zero desired velocity
+                # ========================================
+                arm.joint_cmd = np.asarray(target, dtype=np.float64)
+                self.physics.set_joint_target(
+                    arm_idx,
+                    arm.joint_cmd,
+                    np.zeros(7, dtype=np.float64),
+                )
+                arm.traj_last_idx = -1
+                # ========================================
+                # MODIFICATION END: hold the final point with zero desired velocity
+                # ========================================
                 if self.log_commands:
                     log.info("arm %s trajectory playback finished", "AB"[arm_idx])
-            else:
-                target = arm.traj_points[idx]
+                continue
+            # ========================================
+            # MODIFICATION START: publish each original trajectory point once at 50 Hz
+            # ========================================
+            if idx == arm.traj_last_idx:
+                continue
+            target = arm.traj_points[idx]
+            velocity = trajectory_velocity_deg_s(
+                arm.traj_points,
+                idx,
+                TRAJ_DT,
+            )
             arm.joint_cmd = np.asarray(target, dtype=np.float64)
-            self.physics.set_joint_target(arm_idx, arm.joint_cmd)
+            arm.traj_last_idx = idx
+            self.physics.set_joint_target(
+                arm_idx,
+                arm.joint_cmd,
+                velocity,
+            )
+            # ========================================
+            # MODIFICATION END: publish each original trajectory point once at 50 Hz
+            # ========================================
 
     # ------------------------------------------------------------------ TX
     def _send_state(self):

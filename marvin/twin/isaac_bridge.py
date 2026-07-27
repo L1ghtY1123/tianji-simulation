@@ -60,7 +60,13 @@ def run_twin_sim(sim, robot, adapter, render=False, physics_hz=120.0,
     while (stop_event is None or not stop_event.is_set()) and sim.is_running():
         if duration and time.monotonic() - t0 > duration:
             break
-        targets, grips = adapter.consume()
+        # ========================================
+        # MODIFICATION START: consume complete trajectory references
+        # ========================================
+        targets, _target_velocities, grips = adapter.consume()
+        # ========================================
+        # MODIFICATION END: consume complete trajectory references
+        # ========================================
         cmd = {}
         for i in (0, 1):
             if targets[i] is not None:

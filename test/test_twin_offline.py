@@ -49,9 +49,15 @@ class FakePhysics:
             self.pos = new_pos
             return self.pos.copy(), self.vel.copy()
 
-    def set_joint_target(self, arm_idx, pos_deg7):
+    # ========================================
+    # MODIFICATION START: accept desired velocity from the virtual controller
+    # ========================================
+    def set_joint_target(self, arm_idx, pos_deg7, vel_deg_s7=None):
         with self.lock:
             self.target[arm_idx] = np.asarray(pos_deg7, dtype=float)
+    # ========================================
+    # MODIFICATION END: accept desired velocity from the virtual controller
+    # ========================================
 
     def set_gripper_fraction(self, arm_idx, fraction):
         self.grip[arm_idx] = fraction
