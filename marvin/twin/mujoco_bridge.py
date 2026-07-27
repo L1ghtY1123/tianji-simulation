@@ -58,8 +58,8 @@ GRIPPER_CLOSED_RAD = 0.767   # RAG100-050 pads touching (same as viewer3d.py)
 # ========================================
 # MODIFICATION START: explicit arm PD gains and URDF torque limits
 # ========================================
-ARM_KP = np.full(7, 4000.0)
-ARM_KD = np.full(7, 400.0)
+ARM_KP = np.full(7, 8000.0)
+ARM_KD = np.full(7, 600.0)
 GRIP_KP, GRIP_KV, GRIP_FORCE = 200.0, 10.0, 200.0
 DEFAULT_MUJOCO_CONTROL_HZ = 1000.0
 # ========================================
