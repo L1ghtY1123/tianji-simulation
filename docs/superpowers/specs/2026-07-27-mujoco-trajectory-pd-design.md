@@ -41,35 +41,40 @@ degrees peak joint error, and 1.0736 degrees RMS error.
   reference reconstruction, gains, torque limits, and delays are measured.
 - Do not change the gripper controller.
 
-## 50 Hz Sampling Versus Controller Reference Reconstruction
+## 50 Hz Point Playback Versus Low-level Control
 
 cuRobo already resamples its native trajectory into joint positions at 50 Hz.
 Those samples remain the only points packed into `CPointSet` and sent through
 `RunPlnCart`.
 
-MuJoCo runs at 500 Hz, so ten control cycles occur between adjacent 50 Hz
-samples. A standard trajectory PD controller requires a consistent desired
-position and velocity during those cycles. The virtual controller therefore
-reconstructs a reference between adjacent trajectory knots:
+The official controller header states that planned motion executes points at
+50 Hz, and the official demos describe the controller as executing one
+planned point every 20 ms. `CPointSet` contains only ordered joint vectors, so
+this timing is an execution convention rather than a timestamp stored in each
+point.
+
+The public SDK does not explicitly state the real robot's low-level servo
+frequency. A 1000 Hz kinematics base frequency and 1 kHz internal data capture
+are evidence for using 1 kHz as the provisional simulation default, but they
+are not proof of the motor servo period. The MuJoCo control frequency is
+therefore configurable and must not be presented as a confirmed real-robot
+parameter.
+
+The known timing contract is modeled directly:
 
 ```text
-alpha = (t - t_k) / 0.02
-q_d = (1 - alpha) * q[k] + alpha * q[k + 1]
-q_dot_d = (q[k + 1] - q[k]) / 0.02
+every 20 ms:
+    q_d = q[k]
+    q_dot_d = derivative of the 50 Hz point sequence at k
+
+every low-level control step:
+    hold q_d and q_dot_d until the next 50 Hz point
 ```
 
-This does not replan or resample the `CPointSet`. At every 20 ms knot,
-`q_d` equals the original trajectory point exactly.
-
-Because the proprietary real controller's internal behavior is not visible in
-the SDK source, reference reconstruction is configurable:
-
-- `linear` is the default and is used for standard trajectory PD.
-- `zoh` holds each original point for 20 ms and supplies zero desired velocity.
-
-The same 50 Hz `CPointSet` is used in both modes. A future high-rate capture of
-the real robot's `FB_Joint_Cmd` can select the matching mode without changing
-the planner or wire protocol.
+There is no additional position interpolation by default. A future high-rate
+capture of the real robot's `FB_Joint_Cmd` may justify adding a selectable
+internal interpolation mode, but the initial implementation does not assume
+one.
 
 ## Architecture
 
@@ -78,9 +83,10 @@ the planner or wire protocol.
 `marvin/twin/controller.py` remains responsible for trajectory time. It will:
 
 - keep the original 50 Hz points unchanged;
-- reconstruct `q_d` and `q_dot_d` at the controller loop rate;
+- advance `q_d` exactly once per 20 ms trajectory interval;
+- compute `q_dot_d` from adjacent 50 Hz points and hold it with `q_d`;
 - publish both values to the physics mailbox;
-- set `FB_Joint_Cmd` to the reconstructed `q_d`;
+- set `FB_Joint_Cmd` to the currently active original trajectory point;
 - use zero desired velocity for direct static position commands and after the
   final trajectory point.
 
@@ -102,7 +108,9 @@ controller owns the low-level control law.
 Arm actuators in `marvin/twin/mujoco_bridge.py` become direct torque motors.
 Gripper actuators remain position servos.
 
-At each 500 Hz physics step, each arm computes:
+The MuJoCo physics and PD-control timestep is configurable. It defaults to
+1 ms (1 kHz) because that best matches the available SDK evidence, while
+remaining explicitly provisional. At each physics step, each arm computes:
 
 ```text
 position_error_rad = q_d_rad - q_rad
@@ -123,7 +131,7 @@ from MuJoCo `qpos`.
 ## Parameter Tuning
 
 Tuning uses deterministic replay of a smooth 50 Hz seven-joint trajectory at
-the 500 Hz MuJoCo timestep. It reports:
+the configured MuJoCo timestep, initially 1 kHz. It reports:
 
 - maximum absolute joint error;
 - RMS joint error;
@@ -150,8 +158,9 @@ torque limits, the measured limitation is reported rather than hidden.
 
 Unit tests will cover:
 
-- linear reconstruction at trajectory knots and between knots;
-- zero-order-hold reconstruction;
+- exact 20 ms point advancement;
+- zero-order-hold desired position between point updates;
+- desired velocity derived from adjacent 50 Hz points;
 - desired velocity sign and units;
 - final-point hold with zero desired velocity;
 - mailbox copy and thread-safety behavior;
@@ -177,7 +186,8 @@ Exact dynamic correspondence requires a separate real-robot identification
 run. A high-rate recording of real `FB_Joint_Cmd`, `FB_Joint_Pos`, and
 `FB_Joint_Vel` during a safe trajectory can determine:
 
-- whether the real controller uses linear reconstruction or zero-order hold;
+- the real low-level servo frequency;
+- whether the real controller internally interpolates between 50 Hz points;
 - per-joint delay and bandwidth;
 - effective damping;
 - steady gravity error;
