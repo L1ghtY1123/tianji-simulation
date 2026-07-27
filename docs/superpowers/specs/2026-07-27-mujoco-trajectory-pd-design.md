@@ -128,6 +128,20 @@ The gains and limits are seven-element arrays in joint-side SI units:
 The implementation records no fake feedback: `FB_Joint_Pos` continues to come
 from MuJoCo `qpos`.
 
+## Startup Stiffness Invariant
+
+Direct-torque arm actuators do not provide an implicit position hold. A fresh
+MuJoCo runtime must therefore latch both arms' current `qpos` as `q_d` before
+the first physics step, set `q_dot_d` to zero, and evaluate the same standard
+PD law on every physics step even when the mailbox has no joint target yet.
+
+The latched target is replaced independently for each arm when its first
+static command or 50 Hz trajectory reference arrives. This startup behavior
+does not create trajectory points, alter `CPointSet`, interpolate between
+points, change `FB_Joint_Cmd`, or add gravity compensation. Its only purpose
+is to ensure that “no command received yet” means “hold the actual startup
+pose with stiffness,” never “apply zero arm torque.”
+
 ## Parameter Tuning
 
 Tuning uses deterministic replay of a smooth 50 Hz seven-joint trajectory at

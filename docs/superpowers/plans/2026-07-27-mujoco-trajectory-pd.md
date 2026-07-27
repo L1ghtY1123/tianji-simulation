@@ -484,3 +484,81 @@ region has the required markers.
 Report all commands, pass/fail counts, chosen per-joint gains, torque limits,
 actual control rate, before/after Plot metrics, and any pure-PD acceptance
 limit that remains.
+
+### Task 6: Hold the startup pose before the first command
+
+**Files:**
+- Modify: `marvin/twin/mujoco_bridge.py`
+- Create: `test/test_mujoco_startup_hold.py`
+
+**Interfaces:**
+- Consumes: the initial MuJoCo `qpos` after `mj_forward`.
+- Produces: a persistent seven-joint desired position and desired velocity
+  for each arm, initialized from actual startup position and zero velocity.
+- Preserves: mailbox commands replace the corresponding arm's held reference;
+  the 50 Hz trajectory and `FB_Joint_Cmd` semantics remain unchanged.
+
+- [ ] **Step 1: Write a failing no-command stiffness regression**
+
+Run the real MuJoCo loop for 1.0 second with a fresh `PhysicsMailbox` and no
+joint command. Record every published arm state and assert each arm remains
+within 0.5 degrees of its startup pose. This test catches the production bug
+where a direct-torque actuator receives zero torque until the first mailbox
+target and falls under gravity.
+
+- [ ] **Step 2: Run the regression and verify RED**
+
+Run:
+
+```bash
+docker run --rm --entrypoint python \
+  -v /home/guangyu/projects/tianji-simulation:/home/guangyu/projects/tianji-simulation:ro \
+  -w /home/guangyu/projects/tianji-simulation \
+  tianji-mujoco-twin:0.1.0-cpu \
+  -m unittest test.test_mujoco_startup_hold -v
+```
+
+Expected: the maximum no-command startup drift exceeds 0.5 degrees because
+the arm controls remain zero.
+
+- [ ] **Step 3: Implement the minimal startup hold**
+
+Immediately after `mj_forward`, copy both arms' actual joint positions into
+persistent desired-position arrays and initialize persistent desired
+velocities to zero. On every physics step, replace an arm's persistent
+reference only when the mailbox provides a target, then always call
+`joint_pd_torque` for both arms using the persistent references.
+
+- [ ] **Step 4: Verify GREEN and run the MuJoCo regression set**
+
+Re-run the new test, then run:
+
+```bash
+python -m unittest \
+  test.test_trajectory_reference \
+  test.test_pd_control \
+  test.test_mujoco_actuators \
+  test.test_mujoco_pd_tracking \
+  test.test_mujoco_startup_hold \
+  test.test_pickplace_pd_driver -v
+```
+
+Expected: the startup-hold regression and all existing trajectory, actuator,
+PD, and pick/place tests pass.
+
+- [ ] **Step 5: Restart the user-scoped twin and verify its startup**
+
+Restart `marvin-mujoco-twin-guangyu` with the live repository mounted at
+1000 Hz, then restart `marvin-web-sim-guangyu`. Confirm the twin stays running,
+the log reports the 1000 Hz real-time loop, and a fresh no-command runtime
+passes the same startup drift bound.
+
+- [ ] **Step 6: Commit Task 6**
+
+```bash
+git add docs/superpowers/specs/2026-07-27-mujoco-trajectory-pd-design.md \
+  docs/superpowers/plans/2026-07-27-mujoco-trajectory-pd.md \
+  marvin/twin/mujoco_bridge.py test/test_mujoco_startup_hold.py
+git -c user.name=Codex -c user.email=codex@openai.com \
+  commit -m "fix(mujoco): hold startup pose before commands"
+```

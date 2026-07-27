@@ -247,7 +247,8 @@ def run_twin_sim_mujoco(model, act_ids, adapter, gui=False, duration=0.0, stop_e
     """Run the mailbox-driven MuJoCo torque-PD loop with real-time pacing.
 
     The mailbox holds the current 50 Hz position/velocity reference while this
-    loop recomputes arm torque at the compiled MuJoCo rate. Grippers remain
+    loop recomputes arm torque at the compiled MuJoCo rate. Before the first
+    mailbox target, each arm holds its actual startup pose. Grippers remain
     MuJoCo position servos. Published feedback comes directly from qpos/qvel.
     """
     # ========================================
@@ -269,8 +270,23 @@ def run_twin_sim_mujoco(model, act_ids, adapter, gui=False, duration=0.0, stop_e
         vel_deg = np.degrees([[data.qvel[j] for j in arm_v[i]] for i in (0, 1)])
         return pos_deg, vel_deg
 
+    # ========================================
+    # MODIFICATION START: latch a stiff hold target before the first command
+    # ========================================
     mujoco.mj_forward(model, data)
-    adapter.publish_state(*read_state())
+    startup_positions_deg, startup_velocities_deg_s = read_state()
+    desired_positions_deg = [
+        startup_positions_deg[arm_index].copy()
+        for arm_index in (0, 1)
+    ]
+    desired_velocities_deg_s = [
+        np.zeros(7, dtype=np.float64)
+        for _ in (0, 1)
+    ]
+    adapter.publish_state(startup_positions_deg, startup_velocities_deg_s)
+    # ========================================
+    # MODIFICATION END: latch a stiff hold target before the first command
+    # ========================================
 
     viewer = None
     if gui:
@@ -292,29 +308,36 @@ def run_twin_sim_mujoco(model, act_ids, adapter, gui=False, duration=0.0, stop_e
             if viewer is not None and not viewer.is_running():
                 break
             # ========================================
-            # MODIFICATION START: compute explicit arm torque from 50 Hz q/qd references
+            # MODIFICATION START: apply PD to startup hold or live q/qd references
             # ========================================
             targets, target_velocities, grips = adapter.consume()
             for i in (0, 1):
                 if targets[i] is not None:
-                    desired_velocity = target_velocities[i]
-                    if desired_velocity is None:
-                        desired_velocity = np.zeros(7)
-                    torque_limits = model.actuator_forcerange[arm_act[i], 1]
-                    data.ctrl[arm_act[i]] = joint_pd_torque(
-                        q_des_rad=np.radians(targets[i]),
-                        qd_des_rad_s=np.radians(desired_velocity),
-                        q_rad=data.qpos[arm_q[i]],
-                        qd_rad_s=data.qvel[arm_v[i]],
-                        kp=ARM_KP,
-                        kd=ARM_KD,
-                        torque_limit=torque_limits,
-                    )
+                    desired_positions_deg[i] = targets[i].copy()
+                    if target_velocities[i] is None:
+                        desired_velocities_deg_s[i] = np.zeros(
+                            7,
+                            dtype=np.float64,
+                        )
+                    else:
+                        desired_velocities_deg_s[i] = (
+                            target_velocities[i].copy()
+                        )
+                torque_limits = model.actuator_forcerange[arm_act[i], 1]
+                data.ctrl[arm_act[i]] = joint_pd_torque(
+                    q_des_rad=np.radians(desired_positions_deg[i]),
+                    qd_des_rad_s=np.radians(desired_velocities_deg_s[i]),
+                    q_rad=data.qpos[arm_q[i]],
+                    qd_rad_s=data.qvel[arm_v[i]],
+                    kp=ARM_KP,
+                    kd=ARM_KD,
+                    torque_limit=torque_limits,
+                )
                 if grips[i] != last_grip[i]:
                     data.ctrl[grip_act[i]] = GRIPPER_CLOSED_RAD * (1.0 - grips[i])
                     last_grip[i] = grips[i]
             # ========================================
-            # MODIFICATION END: compute explicit arm torque from 50 Hz q/qd references
+            # MODIFICATION END: apply PD to startup hold or live q/qd references
             # ========================================
             mujoco.mj_step(model, data)
             adapter.publish_state(*read_state())
