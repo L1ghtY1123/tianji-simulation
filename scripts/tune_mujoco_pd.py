@@ -199,7 +199,14 @@ def tune():
                 kd,
             )
 
-    for proportional_gain in (4000.0, 5000.0, 6000.0, 8000.0):
+    for proportional_gain in (
+        4000.0,
+        5000.0,
+        6000.0,
+        8000.0,
+        10000.0,
+        12000.0,
+    ):
         for derivative_gain in (200.0, 300.0, 400.0, 500.0, 600.0):
             consider(
                 f"uniform kp={proportional_gain:4.0f} kd={derivative_gain:3.0f}",
