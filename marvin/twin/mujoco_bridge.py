@@ -241,12 +241,18 @@ def build_marvin_model(
 
 
 def run_twin_sim_mujoco(model, act_ids, adapter, gui=False, duration=0.0, stop_event=None):
-    """Real-time-paced MuJoCo loop consuming the adapter mailbox. Blocks.
+    # ========================================
+    # MODIFICATION START: document explicit torque-PD runtime semantics
+    # ========================================
+    """Run the mailbox-driven MuJoCo torque-PD loop with real-time pacing.
 
-    Mirrors isaac_bridge.run_twin_sim: consume targets/grips -> set position
-    servo ctrl -> mj_step -> publish joint state. Velocities come straight
-    from qvel (no finite-differencing needed here).
+    The mailbox holds the current 50 Hz position/velocity reference while this
+    loop recomputes arm torque at the compiled MuJoCo rate. Grippers remain
+    MuJoCo position servos. Published feedback comes directly from qpos/qvel.
     """
+    # ========================================
+    # MODIFICATION END: document explicit torque-PD runtime semantics
+    # ========================================
     import mujoco
 
     data = mujoco.MjData(model)
