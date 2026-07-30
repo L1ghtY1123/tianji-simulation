@@ -101,7 +101,13 @@ readonly PROXY_TARGET="TCP4:127.0.0.1:$HOST_CAMERA_PORT"
 readonly PROXY_WATCHDOG="$SCRIPT_DIR/camera_proxy_watchdog.sh"
 
 readonly CAMERA_WAIT_SECONDS="${TIANJI_CAMERA_WAIT_SECONDS:-30}"
-readonly WEB_WAIT_SECONDS="${TIANJI_WEB_WAIT_SECONDS:-45}"
+# ========================================
+# MODIFICATION START: cover the local cuRobo service startup budget
+# ========================================
+readonly WEB_WAIT_SECONDS="${TIANJI_WEB_WAIT_SECONDS:-180}"
+# ========================================
+# MODIFICATION END: cover the local cuRobo service startup budget
+# ========================================
 readonly WEB_STOP_SECONDS="${TIANJI_WEB_STOP_SECONDS:-150}"
 
 STARTED_PROXY=0
@@ -164,7 +170,7 @@ Optional environment overrides:
   TIANJI_ISAAC_CAMERA_PORT     host Isaac camera port (default: $HOST_CAMERA_PORT)
   TIANJI_SIM_CAMERA_PORT       internal proxy camera port (default: $CAMERA_PORT)
   TIANJI_CAMERA_WAIT_SECONDS   Isaac camera readiness timeout (default: 30)
-  TIANJI_WEB_WAIT_SECONDS      marvin_web readiness timeout (default: 45)
+  TIANJI_WEB_WAIT_SECONDS      marvin_web readiness timeout (default: 180)
   TIANJI_WEB_STOP_SECONDS      graceful recorder shutdown timeout (default: 150)
 EOF
   # ========================================

@@ -3,9 +3,48 @@
 # ==================== SDK_CUROBO 修改开始：路径迁移回归测试 ====================
 from pathlib import Path
 import re
+# ========================================
+# MODIFICATION START: execute the simulation launcher help contract
+# ========================================
+import subprocess
+# ========================================
+# MODIFICATION END: execute the simulation launcher help contract
+# ========================================
 
 
 SIMULATION_ROOT = Path(__file__).resolve().parents[1]
+
+
+# ========================================
+# MODIFICATION START: cover the cuRobo startup readiness budget
+# ========================================
+def test_sim_console_default_web_wait_covers_curobo_startup_budget():
+    completed = subprocess.run(
+        [
+            "bash",
+            str(
+                SIMULATION_ROOT
+                / "scripts"
+                / "sim_console_docker.sh"
+            ),
+            "--help",
+        ],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+
+    match = re.search(
+        r"TIANJI_WEB_WAIT_SECONDS\s+marvin_web readiness timeout "
+        r"\(default: (\d+)\)",
+        completed.stdout,
+    )
+
+    assert match is not None
+    assert int(match.group(1)) >= 180
+# ========================================
+# MODIFICATION END: cover the cuRobo startup readiness budget
+# ========================================
 
 
 def test_runtime_files_have_no_legacy_home_directory_dependencies():
