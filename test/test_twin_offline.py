@@ -71,9 +71,19 @@ def host_ip():
     return ip
 
 
-physics = FakePhysics()
-ctrl = VirtualMarvinController(physics, log_commands=True).start()
+# ========================================
+# MODIFICATION START: isolate the offline controller from Docker-only interfaces
+# ========================================
 ip = host_ip()
+physics = FakePhysics()
+ctrl = VirtualMarvinController(
+    physics,
+    bind_ip=ip,
+    log_commands=True,
+).start()
+# ========================================
+# MODIFICATION END: isolate the offline controller from Docker-only interfaces
+# ========================================
 print(f"[twin] offline twin up — running SDK client against {ip}", flush=True)
 
 proc = subprocess.run(
