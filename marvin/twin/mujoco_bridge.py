@@ -24,6 +24,11 @@ import logging
 import os
 import time
 import xml.etree.ElementTree as ET
+from collections.abc import Mapping
+from contextlib import nullcontext
+from copy import deepcopy
+from dataclasses import dataclass
+from typing import Any
 
 import numpy as np
 
@@ -109,7 +114,254 @@ def _arm_effort_limits(urdf_root):
 # ========================================
 # MODIFICATION START: make the low-level MuJoCo control rate explicit
 # ========================================
-def build_marvin_model(
+@dataclass
+class BuiltMujocoRuntime:
+    """Compiled robot model plus retained editable scene specification."""
+
+    spec: Any
+    model: Any
+    act_ids: dict[str, int]
+    robot_geom_count: int
+    scene_editor: Any | None
+
+
+class MujocoSceneEditor:
+    """Apply complete canonical scene revisions in the MuJoCo thread."""
+
+    def __init__(self, *, spec, scene_spec):
+        self.spec = spec
+        self.scene_spec = scene_spec
+        self.applied_revision = 1
+        self.configuration = deepcopy(scene_spec.configuration)
+        self._runtime = None
+
+    def bind_runtime(self, runtime):
+        self._runtime = runtime
+
+    @staticmethod
+    def _pose_matrix(pose_wxyz):
+        x, y, z, qw, qx, qy, qz = (
+            float(value) for value in pose_wxyz
+        )
+        rotation = np.array(
+            [
+                [
+                    1.0 - 2.0 * (qy * qy + qz * qz),
+                    2.0 * (qx * qy - qz * qw),
+                    2.0 * (qx * qz + qy * qw),
+                ],
+                [
+                    2.0 * (qx * qy + qz * qw),
+                    1.0 - 2.0 * (qx * qx + qz * qz),
+                    2.0 * (qy * qz - qx * qw),
+                ],
+                [
+                    2.0 * (qx * qz - qy * qw),
+                    2.0 * (qy * qz + qx * qw),
+                    1.0 - 2.0 * (qx * qx + qy * qy),
+                ],
+            ],
+            dtype=np.float64,
+        )
+        matrix = np.eye(4, dtype=np.float64)
+        matrix[:3, :3] = rotation
+        matrix[:3, 3] = [x, y, z]
+        return matrix
+
+    @staticmethod
+    def _matrix_pose_wxyz(matrix):
+        rotation = np.asarray(matrix, dtype=np.float64)[:3, :3]
+        trace = float(np.trace(rotation))
+        if trace > 0.0:
+            scale = 2.0 * np.sqrt(trace + 1.0)
+            quaternion = np.array(
+                [
+                    0.25 * scale,
+                    (rotation[2, 1] - rotation[1, 2]) / scale,
+                    (rotation[0, 2] - rotation[2, 0]) / scale,
+                    (rotation[1, 0] - rotation[0, 1]) / scale,
+                ]
+            )
+        else:
+            diagonal_index = int(np.argmax(np.diag(rotation)))
+            if diagonal_index == 0:
+                scale = 2.0 * np.sqrt(
+                    1.0
+                    + rotation[0, 0]
+                    - rotation[1, 1]
+                    - rotation[2, 2]
+                )
+                quaternion = np.array(
+                    [
+                        (rotation[2, 1] - rotation[1, 2]) / scale,
+                        0.25 * scale,
+                        (rotation[0, 1] + rotation[1, 0]) / scale,
+                        (rotation[0, 2] + rotation[2, 0]) / scale,
+                    ]
+                )
+            elif diagonal_index == 1:
+                scale = 2.0 * np.sqrt(
+                    1.0
+                    + rotation[1, 1]
+                    - rotation[0, 0]
+                    - rotation[2, 2]
+                )
+                quaternion = np.array(
+                    [
+                        (rotation[0, 2] - rotation[2, 0]) / scale,
+                        (rotation[0, 1] + rotation[1, 0]) / scale,
+                        0.25 * scale,
+                        (rotation[1, 2] + rotation[2, 1]) / scale,
+                    ]
+                )
+            else:
+                scale = 2.0 * np.sqrt(
+                    1.0
+                    + rotation[2, 2]
+                    - rotation[0, 0]
+                    - rotation[1, 1]
+                )
+                quaternion = np.array(
+                    [
+                        (rotation[1, 0] - rotation[0, 1]) / scale,
+                        (rotation[0, 2] + rotation[2, 0]) / scale,
+                        (rotation[1, 2] + rotation[2, 1]) / scale,
+                        0.25 * scale,
+                    ]
+                )
+        quaternion /= np.linalg.norm(quaternion)
+        return [
+            *np.asarray(matrix, dtype=np.float64)[:3, 3].tolist(),
+            *quaternion.tolist(),
+        ]
+
+    @staticmethod
+    def _free_joint_addresses(model):
+        joint = model.joint("scene_object_free")
+        return int(joint.qposadr[0]), int(joint.dofadr[0])
+
+    def _actual_object_pose(self, model, data):
+        position_start, _ = self._free_joint_addresses(model)
+        pose = np.asarray(
+            data.qpos[position_start : position_start + 7],
+            dtype=np.float64,
+        ).copy()
+        quaternion_norm = np.linalg.norm(pose[3:])
+        if quaternion_norm <= 1e-12:
+            raise ValueError("MuJoCo object quaternion is degenerate")
+        pose[3:] /= quaternion_norm
+        return pose.tolist()
+
+    def _write_spec(self, configuration, object_pose_wxyz):
+        table = configuration["table"]
+        self.scene_spec.tabletop_geom.pos = list(
+            table["pose_wxyz"][:3]
+        )
+        self.scene_spec.tabletop_geom.quat = list(
+            table["pose_wxyz"][3:]
+        )
+        self.scene_spec.tabletop_geom.size = [
+            value / 2.0 for value in table["size_m"]
+        ]
+
+        obstacle = configuration["object"]
+        self.scene_spec.object_body.pos = list(
+            object_pose_wxyz[:3]
+        )
+        self.scene_spec.object_body.quat = list(
+            object_pose_wxyz[3:]
+        )
+        self.scene_spec.object_geom.size = [
+            value / 2.0 for value in obstacle["size_m"]
+        ]
+        self.scene_spec.object_geom.mass = obstacle["mass_kg"]
+        self.scene_spec.object_geom.friction = list(
+            obstacle["friction"]
+        )
+
+    def apply(self, snapshot, model, data, viewer=None):
+        """Apply one newer revision and release the object under gravity."""
+
+        import mujoco
+        from .. import scenes
+
+        if not isinstance(snapshot, Mapping):
+            raise ValueError("scene snapshot must be a mapping")
+        revision = snapshot.get("config_revision")
+        if (
+            isinstance(revision, bool)
+            or not isinstance(revision, int)
+            or revision < 1
+        ):
+            raise ValueError("scene revision must be a positive integer")
+        if revision <= self.applied_revision:
+            return model, data, False
+        configuration = scenes.validate_scene_configuration(
+            snapshot.get("configuration")
+        )
+        source = snapshot.get("object_pose_source")
+        if source not in {"configured", "preserve_table_relative"}:
+            raise ValueError("scene object pose source is invalid")
+
+        current_object_pose = self._actual_object_pose(model, data)
+        if source == "preserve_table_relative":
+            old_world_from_table = self._pose_matrix(
+                self.configuration["table"]["pose_wxyz"]
+            )
+            world_from_object = self._pose_matrix(current_object_pose)
+            table_from_object = (
+                np.linalg.inv(old_world_from_table)
+                @ world_from_object
+            )
+            requested_world_from_object = (
+                self._pose_matrix(
+                    configuration["table"]["pose_wxyz"]
+                )
+                @ table_from_object
+            )
+            requested_object_pose = self._matrix_pose_wxyz(
+                requested_world_from_object
+            )
+        else:
+            requested_object_pose = list(
+                configuration["object"]["pose_wxyz"]
+            )
+
+        self._write_spec(configuration, requested_object_pose)
+        viewer_lock = (
+            nullcontext()
+            if viewer is None
+            else viewer.lock()
+        )
+        with viewer_lock:
+            new_model, new_data = self.spec.recompile(model, data)
+            position_start, velocity_start = (
+                self._free_joint_addresses(new_model)
+            )
+            new_data.qpos[
+                position_start : position_start + 7
+            ] = requested_object_pose
+            new_data.qvel[
+                velocity_start : velocity_start + 6
+            ] = 0.0
+            mujoco.mj_forward(new_model, new_data)
+
+        self.configuration = deepcopy(configuration)
+        self.applied_revision = revision
+        if self._runtime is not None:
+            self._runtime.model = new_model
+        return new_model, new_data, True
+
+    def actual_physics_state(self, model, data):
+        """Return the latest-only payload published by the sync thread."""
+
+        return {
+            "applied_revision": self.applied_revision,
+            "object_pose_wxyz": self._actual_object_pose(model, data),
+        }
+
+
+def build_marvin_runtime(
     urdf_path=DEFAULT_URDF,
     self_collision=False,
     scene="none",
@@ -121,8 +373,7 @@ def build_marvin_model(
     adds a table + cubes; the pedestal's convex hull is taken out of contact
     so objects resting inside its bounding volume aren't ejected).
 
-    Returns (model, act_ids) where act_ids = {joint_name: actuator index} for
-    the 14 arm joints and 2 gripper drivers.
+    Returns a runtime retaining MjSpec and scene handles for safe recompiles.
     """
     import mujoco
 
@@ -209,6 +460,8 @@ def build_marvin_model(
         for g in spec.geoms:
             g.contype, g.conaffinity = 1, 0
 
+    robot_geom_count = sum(1 for _ in spec.geoms)
+    scene_spec = None
     if scene != "none":
         from .. import scenes
         # pedestal/stand hull (worldbody geoms) out of contact entirely: its
@@ -216,7 +469,7 @@ def build_marvin_model(
         for g in spec.worldbody.geoms:
             g.contype, g.conaffinity = 0, 0
         if scene == "pickplace":
-            scenes.add_pickplace_mujoco(spec)   # scene geoms keep default 1/1
+            scene_spec = scenes.add_pickplace_mujoco(spec)
         else:
             raise ValueError(f"unknown scene {scene!r} (choose from {scenes.SCENES})")
 
@@ -234,13 +487,56 @@ def build_marvin_model(
     src = "snapshot" if urdf_path == SNAPSHOT_URDF else "live"
     log.info("MuJoCo model from %s (%s): nq=%d nu=%d neq=%d (%d mimic couplings)",
              urdf_path, src, model.nq, model.nu, model.neq, len(mimics))
-    return model, act_ids
+    scene_editor = (
+        None
+        if scene_spec is None
+        else MujocoSceneEditor(spec=spec, scene_spec=scene_spec)
+    )
+    runtime = BuiltMujocoRuntime(
+        spec=spec,
+        model=model,
+        act_ids=act_ids,
+        robot_geom_count=robot_geom_count,
+        scene_editor=scene_editor,
+    )
+    if scene_editor is not None:
+        scene_editor.bind_runtime(runtime)
+    return runtime
+
+
+def build_marvin_model(
+    urdf_path=DEFAULT_URDF,
+    self_collision=False,
+    scene="none",
+    control_hz=DEFAULT_MUJOCO_CONTROL_HZ,
+):
+    """Compatibility wrapper preserving the historic tuple return."""
+
+    runtime = build_marvin_runtime(
+        urdf_path=urdf_path,
+        self_collision=self_collision,
+        scene=scene,
+        control_hz=control_hz,
+    )
+    return runtime.model, runtime.act_ids
 # ========================================
 # MODIFICATION END: make the low-level MuJoCo control rate explicit
 # ========================================
 
 
-def run_twin_sim_mujoco(model, act_ids, adapter, gui=False, duration=0.0, stop_event=None):
+# ========================================
+# MODIFICATION START: synchronize editable scene in MuJoCo loop
+# ========================================
+def run_twin_sim_mujoco(
+    model,
+    act_ids,
+    adapter,
+    gui=False,
+    duration=0.0,
+    stop_event=None,
+    scene_editor=None,
+    scene_mailbox=None,
+):
     # ========================================
     # MODIFICATION START: document explicit torque-PD runtime semantics
     # ========================================
@@ -256,13 +552,42 @@ def run_twin_sim_mujoco(model, act_ids, adapter, gui=False, duration=0.0, stop_e
     # ========================================
     import mujoco
 
+    if (scene_editor is None) != (scene_mailbox is None):
+        raise ValueError(
+            "scene_editor and scene_mailbox must be provided together"
+        )
     data = mujoco.MjData(model)
-    qadr = {model.joint(i).name: int(model.joint(i).qposadr[0]) for i in range(model.njnt)}
-    vadr = {model.joint(i).name: int(model.joint(i).dofadr[0]) for i in range(model.njnt)}
-    arm_q = [[qadr[n] for n in ARM_JOINTS[i]] for i in (0, 1)]
-    arm_v = [[vadr[n] for n in ARM_JOINTS[i]] for i in (0, 1)]
-    arm_act = [[act_ids[n] for n in ARM_JOINTS[i]] for i in (0, 1)]
-    grip_act = [act_ids[n] for n in GRIP_DRIVERS]
+
+    def bind_model_indices(active_model):
+        qadr = {
+            active_model.joint(i).name: int(
+                active_model.joint(i).qposadr[0]
+            )
+            for i in range(active_model.njnt)
+        }
+        vadr = {
+            active_model.joint(i).name: int(
+                active_model.joint(i).dofadr[0]
+            )
+            for i in range(active_model.njnt)
+        }
+        return (
+            [
+                [qadr[name] for name in ARM_JOINTS[index]]
+                for index in (0, 1)
+            ],
+            [
+                [vadr[name] for name in ARM_JOINTS[index]]
+                for index in (0, 1)
+            ],
+            [
+                [act_ids[name] for name in ARM_JOINTS[index]]
+                for index in (0, 1)
+            ],
+            [act_ids[name] for name in GRIP_DRIVERS],
+        )
+
+    arm_q, arm_v, arm_act, grip_act = bind_model_indices(model)
     last_grip = [None, None]
 
     def read_state():
@@ -284,6 +609,10 @@ def run_twin_sim_mujoco(model, act_ids, adapter, gui=False, duration=0.0, stop_e
         for _ in (0, 1)
     ]
     adapter.publish_state(startup_positions_deg, startup_velocities_deg_s)
+    if scene_editor is not None:
+        scene_mailbox.publish_physics(
+            scene_editor.actual_physics_state(model, data)
+        )
     # ========================================
     # MODIFICATION END: latch a stiff hold target before the first command
     # ========================================
@@ -307,6 +636,53 @@ def run_twin_sim_mujoco(model, act_ids, adapter, gui=False, duration=0.0, stop_e
                 break
             if viewer is not None and not viewer.is_running():
                 break
+            # ========================================
+            # MODIFICATION START: apply latest scene revision in sim thread
+            # ========================================
+            if scene_editor is not None:
+                scene_snapshot = (
+                    scene_mailbox.consume_configuration()
+                )
+                if scene_snapshot is not None:
+                    try:
+                        new_model, new_data, applied = (
+                            scene_editor.apply(
+                                scene_snapshot,
+                                model,
+                                data,
+                                viewer=None,
+                            )
+                        )
+                        if applied:
+                            model, data = new_model, new_data
+                            (
+                                arm_q,
+                                arm_v,
+                                arm_act,
+                                grip_act,
+                            ) = bind_model_indices(model)
+                            dt = model.opt.timestep
+                            render_every = max(
+                                1,
+                                int(round(1.0 / 60.0 / dt)),
+                            )
+                            if viewer is not None:
+                                viewer.close()
+                                viewer = (
+                                    mujoco.viewer.launch_passive(
+                                        model,
+                                        data,
+                                    )
+                                )
+                        scene_mailbox.report_apply_error(None)
+                    except Exception as error:
+                        scene_mailbox.report_apply_error(error)
+                        log.exception(
+                            "MuJoCo scene revision could not be applied"
+                        )
+            # ========================================
+            # MODIFICATION END: apply latest scene revision in sim thread
+            # ========================================
             # ========================================
             # MODIFICATION START: apply PD to startup hold or live q/qd references
             # ========================================
@@ -341,6 +717,10 @@ def run_twin_sim_mujoco(model, act_ids, adapter, gui=False, duration=0.0, stop_e
             # ========================================
             mujoco.mj_step(model, data)
             adapter.publish_state(*read_state())
+            if scene_editor is not None:
+                scene_mailbox.publish_physics(
+                    scene_editor.actual_physics_state(model, data)
+                )
             if viewer is not None and steps % render_every == 0:
                 viewer.sync()
             steps += 1
@@ -356,3 +736,6 @@ def run_twin_sim_mujoco(model, act_ids, adapter, gui=False, duration=0.0, stop_e
         if viewer is not None:
             viewer.close()
     log.info("MuJoCo sim loop finished (%d steps, %.1f s)", steps, time.monotonic() - t0)
+# ========================================
+# MODIFICATION END: synchronize editable scene in MuJoCo loop
+# ========================================

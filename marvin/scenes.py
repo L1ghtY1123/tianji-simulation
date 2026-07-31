@@ -1,21 +1,20 @@
 """Task scenes for the digital twin (and any other sim script).
 
 One scene definition, two builders (Isaac Sim / MuJoCo), so both twin
-backends get the same tabletop. The table sits at low workbench height (z=0.60) in
-front of the robot (+X), well below the arms' usual travel zone, with the
-cubes at x=0.38, y=±0.20 — directly under each gripper at the 操作/manip
-preset; movLA reaches down to them comfortably.
+backends get the same floating tabletop and one physical object.
 
 Scenes:
     none       robot only (default — what the twin always was)
-    pickplace  table + three 5 cm cubes for dual-arm pick-and-place
+    pickplace  one floating table + one dynamic cuboid
 """
 
 # ========================================
 # MODIFICATION START: SDK_CUROBO consume shared tianji_base scene geometry
 # ========================================
+from dataclasses import dataclass
 from pathlib import Path
 import sys
+from typing import Any
 
 from .project_paths import resolve_tianji_base_root
 
@@ -34,8 +33,11 @@ from SDK_curobo.scene_config import (  # noqa: E402
     TABLE_HALF,
     TABLE_THICK,
     TABLE_TOP_Z,
-    static_collision_boxes,
     table_boxes,
+)
+from SDK_curobo.scene_state import (  # noqa: E402
+    default_scene_configuration,
+    validate_scene_configuration,
 )
 
 
@@ -49,39 +51,71 @@ def _table_boxes():
 
 
 # --------------------------------------------------------------------- mujoco
-def add_pickplace_mujoco(spec):
-    """Add the pickplace scene to an MjSpec (call AFTER robot geoms are
-    finalized: scene geoms keep default contype/conaffinity 1/1 so cubes
-    collide with the table, each other, and the robot's 1/0 geoms)."""
+# ========================================
+# MODIFICATION START: build one editable tabletop and dynamic object
+# ========================================
+@dataclass(frozen=True)
+class MujocoSceneSpec:
+    """Retained editable MjSpec handles for the physical obstacle scene."""
+
+    tabletop_geom: Any
+    object_body: Any
+    object_geom: Any
+    object_free_joint: Any
+    configuration: dict
+
+
+def add_pickplace_mujoco(spec, configuration=None):
+    """Add one fixed tabletop and one free dynamic cuboid to an MjSpec."""
     import mujoco
 
-    # floor, so dropped cubes land somewhere
+    normalized = validate_scene_configuration(
+        default_scene_configuration()
+        if configuration is None
+        else configuration
+    )
+
+    # The floor remains physical but is intentionally not a cuRobo obstacle.
     floor = spec.worldbody.add_geom()
     floor.name = "scene_floor"
     floor.type = mujoco.mjtGeom.mjGEOM_PLANE
     floor.size = [0, 0, 1]
     floor.rgba = [0.25, 0.25, 0.28, 1.0]
 
-    for i, (center, half) in enumerate(_table_boxes()):
-        g = spec.worldbody.add_geom()
-        g.name = f"scene_table_{i}"
-        g.type = mujoco.mjtGeom.mjGEOM_BOX
-        g.pos = list(center)
-        g.size = list(half)
-        g.rgba = list(TABLE_COLOR) + [1.0]
+    table = normalized["table"]
+    tabletop = spec.worldbody.add_geom()
+    tabletop.name = "scene_tabletop"
+    tabletop.type = mujoco.mjtGeom.mjGEOM_BOX
+    tabletop.pos = list(table["pose_wxyz"][:3])
+    tabletop.quat = list(table["pose_wxyz"][3:])
+    tabletop.size = [value / 2.0 for value in table["size_m"]]
+    tabletop.rgba = list(TABLE_COLOR) + [1.0]
 
-    for name, pos, rgb in CUBES:
-        b = spec.worldbody.add_body()
-        b.name = name
-        b.pos = list(pos)
-        b.add_freejoint()
-        g = b.add_geom()
-        g.name = name + "_geom"
-        g.type = mujoco.mjtGeom.mjGEOM_BOX
-        g.size = [CUBE_SIZE / 2] * 3
-        g.mass = CUBE_MASS
-        g.rgba = list(rgb) + [1.0]
-        g.friction = [1.2, 0.01, 0.001]
+    obstacle = normalized["object"]
+    body = spec.worldbody.add_body()
+    body.name = "scene_object"
+    body.pos = list(obstacle["pose_wxyz"][:3])
+    body.quat = list(obstacle["pose_wxyz"][3:])
+    free_joint = body.add_freejoint()
+    free_joint.name = "scene_object_free"
+    object_geom = body.add_geom()
+    object_geom.name = "scene_object_geom"
+    object_geom.type = mujoco.mjtGeom.mjGEOM_BOX
+    object_geom.size = [value / 2.0 for value in obstacle["size_m"]]
+    object_geom.mass = obstacle["mass_kg"]
+    object_geom.rgba = [0.90, 0.52, 0.10, 1.0]
+    object_geom.friction = list(obstacle["friction"])
+
+    return MujocoSceneSpec(
+        tabletop_geom=tabletop,
+        object_body=body,
+        object_geom=object_geom,
+        object_free_joint=free_joint,
+        configuration=normalized,
+    )
+# ========================================
+# MODIFICATION END: build one editable tabletop and dynamic object
+# ========================================
 
 
 # ---------------------------------------------------------------------- isaac

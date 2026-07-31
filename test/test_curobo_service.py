@@ -45,8 +45,10 @@ def test_tianji_base_root_resolver_uses_sibling_and_allows_override():
 # ==================== SDK_CUROBO 修改结束 ====================
 
 
-# ==================== SDK_CUROBO 修改开始：验证 MuJoCo 固定场景到 cuRobo cuboid 的映射 ====================
-def test_pickplace_curobo_scene_matches_table_and_excludes_dynamic_cubes():
+# ========================================
+# MODIFICATION START: verify tabletop and physical object collision mapping
+# ========================================
+def test_pickplace_curobo_scene_contains_tabletop_and_physical_object():
     from marvin import scenes
     from marvin.curobo_scene import (
         build_curobo_scene_model,
@@ -56,9 +58,8 @@ def test_pickplace_curobo_scene_matches_table_and_excludes_dynamic_cubes():
     scene_model = build_curobo_scene_model("pickplace")
     cuboids = scene_model["cuboid"]
 
-    assert set(cuboids) == {f"scene_table_{index}" for index in range(5)}
-    assert all(not name.startswith("cube_") for name in cuboids)
-    slab = cuboids["scene_table_0"]
+    assert set(cuboids) == {"scene_tabletop", "scene_object"}
+    slab = cuboids["scene_tabletop"]
     assert slab["dims"] == [
         2.0 * scenes.TABLE_HALF[0],
         2.0 * scenes.TABLE_HALF[1],
@@ -73,7 +74,12 @@ def test_pickplace_curobo_scene_matches_table_and_excludes_dynamic_cubes():
         0.0,
         0.0,
     ]
-    assert collision_cache_for_scene(scene_model) == {"cuboid": 6}
+    assert cuboids["scene_object"]["dims"] == [
+        scenes.CUBE_SIZE,
+        scenes.CUBE_SIZE,
+        scenes.CUBE_SIZE,
+    ]
+    assert collision_cache_for_scene(scene_model) == {"cuboid": 3}
 
 
 def test_none_scene_has_no_external_collision_model():
@@ -84,7 +90,9 @@ def test_none_scene_has_no_external_collision_model():
 
     assert build_curobo_scene_model("none") is None
     assert collision_cache_for_scene(None) is None
-# ==================== SDK_CUROBO 修改结束 ====================
+# ========================================
+# MODIFICATION END: verify tabletop and physical object collision mapping
+# ========================================
 
 
 # ========================================
@@ -163,6 +171,7 @@ def test_simulation_canonical_service_dispatches_axis_linear_contract():
     response = registry.plan_axis_linear({
         "arm": "a",
         "start_joints_deg": [0.0] * 7,
+        "other_joints_deg": [0.0] * 7,
         "reference_frame": "TOOL",
         "axis": "Z",
         "distance_m": -0.125,
@@ -222,6 +231,7 @@ def _load_lifecycle_helpers(*, popen, no_service=False):
             TimeoutExpired=subprocess.TimeoutExpired,
         ),
         "REPO_ROOT": "/srv/tianji-simulation",
+        "_planner_service_health": lambda url: False,
         "args": SimpleNamespace(
             no_curobo_service=no_service,
             curobo_host="127.0.0.1",
@@ -315,6 +325,26 @@ def test_lifecycle_helpers_only_stop_the_child_the_launcher_returned():
     assert unrelated.terminate_calls == 0
     assert unrelated.wait_calls == []
     assert unrelated.kill_calls == 0
+
+
+def test_lifecycle_reuses_healthy_planner_without_creating_or_stopping_it():
+    popen_calls = []
+    health_urls = []
+
+    def forbidden_popen(*args, **kwargs):
+        popen_calls.append((args, kwargs))
+        raise AssertionError("healthy planner must be reused")
+
+    lifecycle = _load_lifecycle_helpers(popen=forbidden_popen)
+    started = lifecycle["start_curobo_service"](
+        health_probe=lambda url: health_urls.append(url) or True,
+        process_factory=forbidden_popen,
+    )
+    lifecycle["stop_curobo_service"](started)
+
+    assert started is None
+    assert health_urls == ["http://127.0.0.1:18110"]
+    assert popen_calls == []
 
 
 def test_lifecycle_helpers_honor_disable_and_tolerate_start_failure():

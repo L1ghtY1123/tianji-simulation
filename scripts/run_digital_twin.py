@@ -25,6 +25,13 @@ or add the real robot IP to a dummy interface to run scripts 100%% untouched:
 # ==================== SDK_CUROBO 修改结束 ====================
 
 import argparse
+# ========================================
+# MODIFICATION START: probe canonical scene/planner HTTP service
+# ========================================
+import json
+# ========================================
+# MODIFICATION END: probe canonical scene/planner HTTP service
+# ========================================
 import logging
 import os
 import socket
@@ -33,6 +40,14 @@ import subprocess
 # ==================== SDK_CUROBO 修改结束 ====================
 import sys
 import threading
+# ========================================
+# MODIFICATION START: use bounded planner health requests
+# ========================================
+from urllib.error import HTTPError, URLError
+from urllib.request import Request, urlopen
+# ========================================
+# MODIFICATION END: use bounded planner health requests
+# ========================================
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, REPO_ROOT)
@@ -48,9 +63,21 @@ parser.add_argument("--gui", action="store_true")
 parser.add_argument("--usd", default=None, help="[isaacsim] robot USD path")
 parser.add_argument("--urdf", default=None, help="[mujoco] robot URDF path "
                     "(default: tianji_base combined marvin_with_grippers.urdf)")
-parser.add_argument("--scene", choices=["none", "pickplace"], default="none",
-                    help="task scene: none = robot only (default); pickplace = table + "
-                         "three cubes in front of the robot (both backends)")
+# ========================================
+# MODIFICATION START: describe the single-object editable scene
+# ========================================
+parser.add_argument(
+    "--scene",
+    choices=["none", "pickplace"],
+    default="none",
+    help=(
+        "task scene: none = robot only (default); pickplace = one "
+        "floating table and one dynamic cuboid"
+    ),
+)
+# ========================================
+# MODIFICATION END: describe the single-object editable scene
+# ========================================
 parser.add_argument("--env-usd", default=None,
                     help="[isaacsim] reference an environment USD as backdrop; paths without "
                          "a scheme resolve against the Isaac assets root, e.g. "
@@ -125,10 +152,65 @@ def banner(backend):
 
 
 # ==================== SDK_CUROBO 修改开始：规划服务与 MuJoCo 孪生共用启动/退出生命周期 ====================
-def start_curobo_service():
+# ========================================
+# MODIFICATION START: reuse only healthy matching planner services
+# ========================================
+def _planner_service_health(base_url):
+    request = Request(
+        str(base_url).rstrip("/") + "/health",
+        method="GET",
+    )
+    try:
+        with urlopen(request, timeout=0.2) as response:
+            payload = json.loads(response.read().decode("utf-8"))
+    except (
+        HTTPError,
+        URLError,
+        TimeoutError,
+        OSError,
+        UnicodeDecodeError,
+        json.JSONDecodeError,
+    ):
+        return False
+    return (
+        isinstance(payload, dict)
+        and payload.get("ok") is True
+        and payload.get("ready") is True
+        and payload.get("scene") == args.scene
+    )
+
+
+def start_curobo_service(
+    *,
+    health_probe=None,
+    process_factory=None,
+):
     if args.no_curobo_service:
         log.info("cuRobo planner service disabled; MOVLA remains available")
         return None
+    client_host = (
+        "127.0.0.1"
+        if args.curobo_host in {"0.0.0.0", "::", ""}
+        else args.curobo_host
+    )
+    base_url = f"http://{client_host}:{args.curobo_port}"
+    probe = (
+        _planner_service_health
+        if health_probe is None
+        else health_probe
+    )
+    try:
+        if probe(base_url):
+            log.info(
+                "reusing healthy cuRobo planner service at %s",
+                base_url,
+            )
+            return None
+    except Exception:
+        log.exception(
+            "cuRobo planner health probe failed; trying owned child"
+        )
+
     command = [
         sys.executable,
         os.path.join(REPO_ROOT, "scripts", "run_curobo_planner_service.py"),
@@ -141,8 +223,9 @@ def start_curobo_service():
         "--tianji-base",
         args.tianji_base,
     ]
+    factory = subprocess.Popen if process_factory is None else process_factory
     try:
-        process = subprocess.Popen(command, cwd=REPO_ROOT)
+        process = factory(command, cwd=REPO_ROOT)
     except OSError:
         log.exception(
             "could not start cuRobo planner service; MOVLA twin will continue"
@@ -166,9 +249,15 @@ def stop_curobo_service(process):
     except subprocess.TimeoutExpired:
         process.kill()
         process.wait(timeout=2.0)
+# ========================================
+# MODIFICATION END: reuse only healthy matching planner services
+# ========================================
 # ==================== SDK_CUROBO 修改结束 ====================
 
 
+# ========================================
+# MODIFICATION START: own MuJoCo scene synchronization lifecycle
+# ========================================
 def main_mujoco():
     # ==================== SDK_CUROBO 修改开始：缺少 MuJoCo 时给出 Conda 环境指引 ====================
     try:
@@ -181,7 +270,12 @@ def main_mujoco():
     # ==================== SDK_CUROBO 修改结束 ====================
     from marvin.twin.controller import VirtualMarvinController
     from marvin.twin.mailbox import PhysicsMailbox
-    from marvin.twin.mujoco_bridge import DEFAULT_URDF, build_marvin_model, run_twin_sim_mujoco
+    from marvin.twin.mujoco_bridge import (
+        DEFAULT_URDF,
+        build_marvin_runtime,
+        run_twin_sim_mujoco,
+    )
+    from marvin.twin.scene_sync import SceneSynchronizer
 
     if args.env_usd:
         log.warning("--env-usd is isaacsim-only, ignored for the mujoco backend")
@@ -190,12 +284,13 @@ def main_mujoco():
     # ==================== SDK_CUROBO 修改开始：先启动规划服务，物理控制协议保持不变 ====================
     curobo_process = start_curobo_service()
     controller = None
+    scene_synchronizer = None
     # ==================== SDK_CUROBO 修改结束 ====================
     try:
         # ========================================
         # MODIFICATION START: pass the explicit MuJoCo low-level control rate
         # ========================================
-        model, act_ids = build_marvin_model(
+        runtime = build_marvin_runtime(
             args.urdf or DEFAULT_URDF,
             scene=args.scene,
             control_hz=args.mujoco_control_hz,
@@ -204,22 +299,50 @@ def main_mujoco():
         # MODIFICATION END: pass the explicit MuJoCo low-level control rate
         # ========================================
         adapter = PhysicsMailbox()
+        if runtime.scene_editor is not None:
+            client_host = (
+                "127.0.0.1"
+                if args.curobo_host in {"0.0.0.0", "::", ""}
+                else args.curobo_host
+            )
+            scene_synchronizer = SceneSynchronizer(
+                base_url=(
+                    f"http://{client_host}:{args.curobo_port}"
+                )
+            ).start()
         controller = VirtualMarvinController(adapter, bind_ip=args.bind_ip,
                                              state_hz=args.state_hz,
                                              log_commands=not args.quiet).start()
         banner("mujoco")
-        run_twin_sim_mujoco(model, act_ids, adapter, gui=args.gui,
-                            duration=args.duration, stop_event=threading.Event())
+        run_twin_sim_mujoco(
+            runtime.model,
+            runtime.act_ids,
+            adapter,
+            gui=args.gui,
+            duration=args.duration,
+            stop_event=threading.Event(),
+            scene_editor=runtime.scene_editor,
+            scene_mailbox=(
+                None
+                if scene_synchronizer is None
+                else scene_synchronizer.mailbox
+            ),
+        )
     except KeyboardInterrupt:
         pass
     finally:
         if controller is not None:
             controller.stop()
+        if scene_synchronizer is not None:
+            scene_synchronizer.stop()
         # ==================== SDK_CUROBO 修改开始：关闭孪生时回收规划服务子进程 ====================
         stop_curobo_service(curobo_process)
         # ==================== SDK_CUROBO 修改结束 ====================
 
 
+# ========================================
+# MODIFICATION END: own MuJoCo scene synchronization lifecycle
+# ========================================
 def main_isaac():
     from marvin import env as menv
     menv.launch(headless=not args.gui)
