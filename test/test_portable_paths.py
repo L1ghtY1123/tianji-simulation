@@ -94,6 +94,16 @@ def test_docker_console_uses_image_runtime_and_simulation_network_defaults():
     assert '--cap-drop ALL' in source
     assert '--workdir "$BASE_ROOT"' in source
     assert '--no-cameras' in source
+    assert '--env CUROBO_SERVICE_BIND_HOST=0.0.0.0' in source
+
+
+def test_mujoco_twin_connects_to_web_owned_scene_service():
+    source = (
+        SIMULATION_ROOT / "scripts" / "run_mujoco_docker.sh"
+    ).read_text(encoding="utf-8")
+
+    assert 'PLANNER_HOST="${TIANJI_SIM_CONSOLE_IP:-172.30.0.2}"' in source
+    assert '--curobo-host "$PLANNER_HOST"' in source
 
 
 # ========================================

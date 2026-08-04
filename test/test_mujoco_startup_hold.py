@@ -5,6 +5,7 @@ import os
 import sys
 import unittest
 
+import mujoco
 import numpy as np
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -31,24 +32,30 @@ class RecordingPhysicsMailbox(PhysicsMailbox):
 
 
 class MujocoStartupHoldTests(unittest.TestCase):
-    def test_holds_actual_startup_pose_before_first_joint_command(self):
-        model, act_ids = build_marvin_model(scene="none", control_hz=1000.0)
-        startup_pose_deg = [
-            -42.5614,
-            -56.1709,
-            66.8511,
-            -117.6257,
-            -147.2020,
-            -10.4969,
-            34.3999,
-        ]
-        for arm_joint_names in ARM_JOINTS:
-            for joint_name, position_deg in zip(
-                arm_joint_names,
-                startup_pose_deg,
-            ):
-                qpos_address = int(model.joint(joint_name).qposadr[0])
-                model.qpos0[qpos_address] = np.radians(position_deg)
+    def test_holds_source_default_horizontal_pose_before_first_joint_command(self):
+        model, act_ids = build_marvin_model(
+            scene="pickplace",
+            control_hz=1000.0,
+        )
+        initial_data = mujoco.MjData(model)
+        expected_startup_pose_deg = np.asarray(
+            [
+                [
+                    np.degrees(
+                        initial_data.qpos[
+                            int(model.joint(joint_name).qposadr[0])
+                        ]
+                    )
+                    for joint_name in arm_joint_names
+                ]
+                for arm_joint_names in ARM_JOINTS
+            ]
+        )
+        np.testing.assert_allclose(
+            expected_startup_pose_deg,
+            np.zeros((2, 7), dtype=float),
+            atol=1e-9,
+        )
         mailbox = RecordingPhysicsMailbox()
 
         run_twin_sim_mujoco(
@@ -60,6 +67,11 @@ class MujocoStartupHoldTests(unittest.TestCase):
 
         positions_deg = np.asarray(mailbox.position_history_deg)
         startup_position_deg = positions_deg[0]
+        np.testing.assert_allclose(
+            startup_position_deg,
+            expected_startup_pose_deg,
+            atol=1e-9,
+        )
         maximum_drift_deg = float(
             np.max(np.abs(positions_deg - startup_position_deg))
         )

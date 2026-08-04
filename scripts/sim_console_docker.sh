@@ -734,6 +734,7 @@ start_container() {
     --env XDG_CACHE_HOME=/tmp/.cache \
     --env PYTHONUNBUFFERED=1 \
     --env PYTHONDONTWRITEBYTECODE=1 \
+    --env CUROBO_SERVICE_BIND_HOST=0.0.0.0 \
     "${CUROBO_MOUNT_ARGS[@]}" \
     "${CUROBO_ENV_ARGS[@]}" \
     "${DATA_MOUNT_ARGS[@]}" \

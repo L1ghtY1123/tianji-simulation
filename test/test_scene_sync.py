@@ -115,6 +115,32 @@ def test_synchronizer_pulls_each_revision_once_and_publishes_latest_physics():
         }
     ]
     assert synchronizer.status()["connected"] is True
+
+
+# ========================================
+# MODIFICATION START: recover after scene service revision reset
+# ========================================
+def test_synchronizer_accepts_lower_revision_after_service_restart():
+    mailbox = SceneMailbox()
+    client = FakeSceneClient(scene_snapshot(30))
+    synchronizer = SceneSynchronizer(
+        mailbox=mailbox,
+        client=client,
+    )
+
+    synchronizer._sync_once()
+    before_restart = mailbox.consume_configuration()
+    client.scene_snapshot = scene_snapshot(1)
+
+    synchronizer._sync_once()
+    after_restart = mailbox.consume_configuration()
+
+    assert before_restart["config_revision"] == 30
+    assert after_restart["config_revision"] == 1
+    assert after_restart["scene_service_epoch_reset"] is True
+# ========================================
+# MODIFICATION END: recover after scene service revision reset
+# ========================================
 # ========================================
 # MODIFICATION END: verify non-blocking scene synchronization
 # ========================================

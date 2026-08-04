@@ -56,6 +56,19 @@ class SceneMailbox:
             self._pending_configuration = None
             return deepcopy(snapshot)
 
+    # ========================================
+    # MODIFICATION START: reset revision tracking after scene service restart
+    # ========================================
+    def reset_configuration_epoch(self):
+        """Discard the old service epoch before accepting lower revisions."""
+
+        with self._lock:
+            self._pending_configuration = None
+            self._latest_configuration_revision = 0
+    # ========================================
+    # MODIFICATION END: reset revision tracking after scene service restart
+    # ========================================
+
     def publish_physics(self, payload):
         if not isinstance(payload, Mapping):
             raise ValueError("scene physics payload must be a mapping")
@@ -124,6 +137,25 @@ class SceneSynchronizer:
     def _sync_once(self):
         snapshot = self.client.snapshot()
         revision = snapshot.get("config_revision")
+        # ========================================
+        # MODIFICATION START: recover when a restarted service resets revisions
+        # ========================================
+        valid_revision = (
+            isinstance(revision, int)
+            and not isinstance(revision, bool)
+        )
+        scene_service_epoch_reset = (
+            valid_revision
+            and revision < self._last_submitted_revision
+        )
+        if scene_service_epoch_reset:
+            self.mailbox.reset_configuration_epoch()
+            self._last_submitted_revision = 0
+            snapshot = deepcopy(snapshot)
+            snapshot["scene_service_epoch_reset"] = True
+        # ========================================
+        # MODIFICATION END: recover when a restarted service resets revisions
+        # ========================================
         if snapshot.get("enabled") is True and (
             isinstance(revision, int)
             and not isinstance(revision, bool)

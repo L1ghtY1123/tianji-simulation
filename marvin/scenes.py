@@ -62,6 +62,7 @@ class MujocoSceneSpec:
     object_body: Any
     object_geom: Any
     object_free_joint: Any
+    table_object_pair: Any
     configuration: dict
 
 
@@ -106,11 +107,39 @@ def add_pickplace_mujoco(spec, configuration=None):
     object_geom.rgba = [0.90, 0.52, 0.10, 1.0]
     object_geom.friction = list(obstacle["friction"])
 
+    # ========================================
+    # MODIFICATION START: harden table-object impact contact
+    # ========================================
+    combined_friction = [
+        max(float(tabletop.friction[index]), float(object_geom.friction[index]))
+        for index in range(3)
+    ]
+    table_object_pair = spec.add_pair()
+    table_object_pair.name = "scene_tabletop_object_contact"
+    table_object_pair.geomname1 = tabletop.name
+    table_object_pair.geomname2 = object_geom.name
+    table_object_pair.condim = 3
+    table_object_pair.margin = 0.0
+    table_object_pair.gap = 0.0
+    table_object_pair.solref = [0.006, 1.0]
+    table_object_pair.solimp = [0.9, 0.95, 0.001, 0.5, 2.0]
+    table_object_pair.friction = [
+        combined_friction[0],
+        combined_friction[0],
+        combined_friction[1],
+        combined_friction[2],
+        combined_friction[2],
+    ]
+    # ========================================
+    # MODIFICATION END: harden table-object impact contact
+    # ========================================
+
     return MujocoSceneSpec(
         tabletop_geom=tabletop,
         object_body=body,
         object_geom=object_geom,
         object_free_joint=free_joint,
+        table_object_pair=table_object_pair,
         configuration=normalized,
     )
 # ========================================

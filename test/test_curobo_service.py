@@ -158,6 +158,17 @@ def test_simulation_canonical_service_dispatches_axis_linear_contract():
         def solve_ik(self, request):
             raise AssertionError("axis-linear dispatch must not call solve_ik")
 
+        # ========================================
+        # MODIFICATION START: implement the canonical planner facade contract
+        # ========================================
+        def validate_trajectory(self, request):
+            raise AssertionError(
+                "axis-linear dispatch must not call validate_trajectory"
+            )
+        # ========================================
+        # MODIFICATION END: implement the canonical planner facade contract
+        # ========================================
+
         def health(self):
             raise AssertionError("axis-linear dispatch must not call health")
 

@@ -11,6 +11,14 @@ readonly NET="${TIANJI_SIM_DOCKER_NETWORK:-marvin-sim-net}"
 readonly SUBNET="${TIANJI_SIM_SUBNET:-172.30.0.0/24}"
 readonly BRIDGE_IP="${TIANJI_SIM_BRIDGE_IP:-172.30.0.1}"
 readonly TWIN_IP="${TIANJI_MUJOCO_IP:-172.30.0.3}"
+# ========================================
+# MODIFICATION START: connect physics to Web-owned scene service
+# ========================================
+readonly PLANNER_HOST="${TIANJI_SIM_CONSOLE_IP:-172.30.0.2}"
+readonly PLANNER_PORT="${TIANJI_CUROBO_PORT:-8010}"
+# ========================================
+# MODIFICATION END: connect physics to Web-owned scene service
+# ========================================
 readonly CONTAINER="${TIANJI_MUJOCO_CONTAINER:-marvin-mujoco-twin}"
 VERSION="$(tr -d '[:space:]' <"$SIM_ROOT/docker/mujoco/VERSION")"
 readonly VERSION
@@ -270,7 +278,19 @@ run_twin() {
     --env USER="$(id -un)"
     --env LOGNAME="$(id -un)"
   )
-  twin_args=(--bind-ip 0.0.0.0 --scene "$SCENE" --no-curobo-service)   # cuRobo 由 Web 控制台带起,twin 只做物理
+  # ========================================
+  # MODIFICATION START: consume canonical scene from Web container
+  # ========================================
+  twin_args=(
+    --bind-ip 0.0.0.0
+    --scene "$SCENE"
+    --no-curobo-service
+    --curobo-host "$PLANNER_HOST"
+    --curobo-port "$PLANNER_PORT"
+  )
+  # ========================================
+  # MODIFICATION END: consume canonical scene from Web container
+  # ========================================
 
   configure_gpu docker_args
 

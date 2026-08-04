@@ -22,6 +22,13 @@ Joint mapping is the same identity as isaac_bridge: SDK arm A/B joints 0..6
 
 import logging
 import os
+# ========================================
+# MODIFICATION START: stage collision-safe MuJoCo recompilation assets
+# ========================================
+import tempfile
+# ========================================
+# MODIFICATION END: stage collision-safe MuJoCo recompilation assets
+# ========================================
 import time
 import xml.etree.ElementTree as ET
 from collections.abc import Mapping
@@ -253,24 +260,21 @@ class MujocoSceneEditor:
         return pose.tolist()
 
     def _write_spec(self, configuration, object_pose_wxyz):
+        """Write one validated scene revision into the canonical MJCF spec."""
+
+        # ========================================
+        # MODIFICATION START: update only retained scene elements
+        # ========================================
         table = configuration["table"]
-        self.scene_spec.tabletop_geom.pos = list(
-            table["pose_wxyz"][:3]
-        )
-        self.scene_spec.tabletop_geom.quat = list(
-            table["pose_wxyz"][3:]
-        )
+        self.scene_spec.tabletop_geom.pos = list(table["pose_wxyz"][:3])
+        self.scene_spec.tabletop_geom.quat = list(table["pose_wxyz"][3:])
         self.scene_spec.tabletop_geom.size = [
             value / 2.0 for value in table["size_m"]
         ]
 
         obstacle = configuration["object"]
-        self.scene_spec.object_body.pos = list(
-            object_pose_wxyz[:3]
-        )
-        self.scene_spec.object_body.quat = list(
-            object_pose_wxyz[3:]
-        )
+        self.scene_spec.object_body.pos = list(object_pose_wxyz[:3])
+        self.scene_spec.object_body.quat = list(object_pose_wxyz[3:])
         self.scene_spec.object_geom.size = [
             value / 2.0 for value in obstacle["size_m"]
         ]
@@ -278,6 +282,29 @@ class MujocoSceneEditor:
         self.scene_spec.object_geom.friction = list(
             obstacle["friction"]
         )
+        # ========================================
+        # MODIFICATION START: preserve edited object friction on contact pair
+        # ========================================
+        combined_friction = [
+            max(
+                float(self.scene_spec.tabletop_geom.friction[index]),
+                float(self.scene_spec.object_geom.friction[index]),
+            )
+            for index in range(3)
+        ]
+        self.scene_spec.table_object_pair.friction = [
+            combined_friction[0],
+            combined_friction[0],
+            combined_friction[1],
+            combined_friction[2],
+            combined_friction[2],
+        ]
+        # ========================================
+        # MODIFICATION END: preserve edited object friction on contact pair
+        # ========================================
+        # ========================================
+        # MODIFICATION END: update only retained scene elements
+        # ========================================
 
     def apply(self, snapshot, model, data, viewer=None):
         """Apply one newer revision and release the object under gravity."""
@@ -294,8 +321,20 @@ class MujocoSceneEditor:
             or revision < 1
         ):
             raise ValueError("scene revision must be a positive integer")
-        if revision <= self.applied_revision:
+        # ========================================
+        # MODIFICATION START: accept revisions from a confirmed new service epoch
+        # ========================================
+        scene_service_epoch_reset = (
+            snapshot.get("scene_service_epoch_reset") is True
+        )
+        if (
+            revision <= self.applied_revision
+            and not scene_service_epoch_reset
+        ):
             return model, data, False
+        # ========================================
+        # MODIFICATION END: accept revisions from a confirmed new service epoch
+        # ========================================
         configuration = scenes.validate_scene_configuration(
             snapshot.get("configuration")
         )
@@ -313,6 +352,16 @@ class MujocoSceneEditor:
                 np.linalg.inv(old_world_from_table)
                 @ world_from_object
             )
+            # ========================================
+            # MODIFICATION START: preserve tabletop support during resize
+            # ========================================
+            table_from_object[2, 3] += 0.5 * (
+                configuration["table"]["size_m"][2]
+                - self.configuration["table"]["size_m"][2]
+            )
+            # ========================================
+            # MODIFICATION END: preserve tabletop support during resize
+            # ========================================
             requested_world_from_object = (
                 self._pose_matrix(
                     configuration["table"]["pose_wxyz"]
@@ -328,15 +377,14 @@ class MujocoSceneEditor:
             )
 
         self._write_spec(configuration, requested_object_pose)
-        viewer_lock = (
-            nullcontext()
-            if viewer is None
-            else viewer.lock()
-        )
+        # ========================================
+        # MODIFICATION START: safely recompile canonical MJCF scene geometry
+        # ========================================
+        viewer_lock = nullcontext() if viewer is None else viewer.lock()
         with viewer_lock:
             new_model, new_data = self.spec.recompile(model, data)
-            position_start, velocity_start = (
-                self._free_joint_addresses(new_model)
+            position_start, velocity_start = self._free_joint_addresses(
+                new_model
             )
             new_data.qpos[
                 position_start : position_start + 7
@@ -345,6 +393,9 @@ class MujocoSceneEditor:
                 velocity_start : velocity_start + 6
             ] = 0.0
             mujoco.mj_forward(new_model, new_data)
+        # ========================================
+        # MODIFICATION END: safely recompile canonical MJCF scene geometry
+        # ========================================
 
         self.configuration = deepcopy(configuration)
         self.applied_revision = revision
@@ -409,79 +460,92 @@ def build_marvin_runtime(
             mimics.append((joint.get("name"), m.get("joint"),
                            float(m.get("multiplier", 1.0)), float(m.get("offset", 0.0))))
 
-    spec = mujoco.MjSpec.from_string(ET.tostring(root, encoding="unicode"))
+    # ========================================
+    # MODIFICATION START: normalize URDF frames once before editable recompiles
+    # ========================================
+    urdf_xml = ET.tostring(root, encoding="unicode")
+    source_model = mujoco.MjModel.from_xml_string(urdf_xml)
+    with tempfile.TemporaryDirectory(
+        prefix="marvin_mjcf_"
+    ) as temporary_directory:
+        canonical_path = os.path.join(
+            temporary_directory,
+            "canonical.xml",
+        )
+        mujoco.mj_saveLastXML(canonical_path, source_model)
+        spec = mujoco.MjSpec.from_file(canonical_path)
+    # ========================================
+    # MODIFICATION END: normalize URDF frames once before editable recompiles
+    # ========================================
 
     arm_names = set(ARM_JOINTS[0]) | set(ARM_JOINTS[1])
-    follower_names = {f for f, *_ in mimics}
-    for j in spec.joints:
-        if j.name in arm_names:
+    follower_names = {follower for follower, *_ in mimics}
+    for joint in spec.joints:
+        if joint.name in arm_names:
             damping, armature = 20.0, 0.5
-        elif j.name in GRIP_DRIVERS or j.name in follower_names:
+        elif joint.name in GRIP_DRIVERS or joint.name in follower_names:
             damping, armature = 0.2, 0.01
         else:
             continue
-        j.damping = np.array([[damping], [0.0], [0.0]])   # per-DOF in mujoco>=3.10
-        j.armature = armature
+        joint.damping = np.array([[damping], [0.0], [0.0]])
+        joint.armature = armature
 
-    # ========================================
-    # MODIFICATION START: arm motors accept torque; grippers retain position servos
-    # ========================================
     for name in ARM_JOINTS[0] + ARM_JOINTS[1]:
-        a = spec.add_actuator()
-        a.name = "act_" + name
-        a.target = name
-        a.trntype = mujoco.mjtTrn.mjTRN_JOINT
-        a.gaintype = mujoco.mjtGain.mjGAIN_FIXED
-        a.gainprm[0] = 1.0
-        a.biastype = mujoco.mjtBias.mjBIAS_NONE
-        a.forcerange = [-arm_effort[name], arm_effort[name]]
+        actuator = spec.add_actuator()
+        actuator.name = "act_" + name
+        actuator.target = name
+        actuator.trntype = mujoco.mjtTrn.mjTRN_JOINT
+        actuator.gaintype = mujoco.mjtGain.mjGAIN_FIXED
+        actuator.gainprm[0] = 1.0
+        actuator.biastype = mujoco.mjtBias.mjBIAS_NONE
+        actuator.forcerange = [-arm_effort[name], arm_effort[name]]
 
     for name in GRIP_DRIVERS:
-        a = spec.add_actuator()
-        a.name = "act_" + name
-        a.target = name
-        a.trntype = mujoco.mjtTrn.mjTRN_JOINT
-        a.gaintype = mujoco.mjtGain.mjGAIN_FIXED
-        a.gainprm[0] = GRIP_KP
-        a.biastype = mujoco.mjtBias.mjBIAS_AFFINE
-        a.biasprm[0], a.biasprm[1], a.biasprm[2] = 0.0, -GRIP_KP, -GRIP_KV
-        a.forcerange = [-GRIP_FORCE, GRIP_FORCE]
-    # ========================================
-    # MODIFICATION END: arm motors accept torque; grippers retain position servos
-    # ========================================
+        actuator = spec.add_actuator()
+        actuator.name = "act_" + name
+        actuator.target = name
+        actuator.trntype = mujoco.mjtTrn.mjTRN_JOINT
+        actuator.gaintype = mujoco.mjtGain.mjGAIN_FIXED
+        actuator.gainprm[0] = GRIP_KP
+        actuator.biastype = mujoco.mjtBias.mjBIAS_AFFINE
+        actuator.biasprm[0] = 0.0
+        actuator.biasprm[1] = -GRIP_KP
+        actuator.biasprm[2] = -GRIP_KV
+        actuator.forcerange = [-GRIP_FORCE, GRIP_FORCE]
 
-    for follower, driver, mult, off in mimics:
-        e = spec.add_equality()
-        e.type = mujoco.mjtEq.mjEQ_JOINT
-        e.name1, e.name2 = follower, driver
-        e.data[0], e.data[1] = off, mult
+    for follower, driver, multiplier, offset in mimics:
+        equality = spec.add_equality()
+        equality.type = mujoco.mjtEq.mjEQ_JOINT
+        equality.name1 = follower
+        equality.name2 = driver
+        equality.data[0] = offset
+        equality.data[1] = multiplier
 
     if not self_collision:
-        for g in spec.geoms:
-            g.contype, g.conaffinity = 1, 0
+        for geom in spec.geoms:
+            geom.contype, geom.conaffinity = 1, 0
 
     robot_geom_count = sum(1 for _ in spec.geoms)
     scene_spec = None
     if scene != "none":
         from .. import scenes
-        # pedestal/stand hull (worldbody geoms) out of contact entirely: its
-        # convex hull spans the tabletop volume and would eject scene objects
-        for g in spec.worldbody.geoms:
-            g.contype, g.conaffinity = 0, 0
+
+        for geom in spec.worldbody.geoms:
+            geom.contype, geom.conaffinity = 0, 0
         if scene == "pickplace":
             scene_spec = scenes.add_pickplace_mujoco(spec)
         else:
-            raise ValueError(f"unknown scene {scene!r} (choose from {scenes.SCENES})")
+            raise ValueError(
+                f"unknown scene {scene!r} (choose from {scenes.SCENES})"
+            )
 
     spec.option.timestep = 1.0 / control_hz
     spec.option.integrator = mujoco.mjtIntegrator.mjINT_IMPLICITFAST
-    # elliptic cones + impratio + noslip: without these, a grasped object
-    # creeps tangentially out of the pads during transport (soft-contact drift)
     spec.option.cone = mujoco.mjtCone.mjCONE_ELLIPTIC
     spec.option.impratio = 10.0
     spec.option.noslip_iterations = 3
-    spec.visual.global_.offwidth, spec.visual.global_.offheight = 1280, 960
-
+    spec.visual.global_.offwidth = 1280
+    spec.visual.global_.offheight = 960
     model = spec.compile()
     act_ids = {model.actuator(i).name[len("act_"):]: i for i in range(model.nu)}
     src = "snapshot" if urdf_path == SNAPSHOT_URDF else "live"
@@ -490,7 +554,10 @@ def build_marvin_runtime(
     scene_editor = (
         None
         if scene_spec is None
-        else MujocoSceneEditor(spec=spec, scene_spec=scene_spec)
+        else MujocoSceneEditor(
+            spec=spec,
+            scene_spec=scene_spec,
+        )
     )
     runtime = BuiltMujocoRuntime(
         spec=spec,
@@ -650,10 +717,19 @@ def run_twin_sim_mujoco(
                                 scene_snapshot,
                                 model,
                                 data,
-                                viewer=None,
+                                # ========================================
+                                # MODIFICATION START: lock live viewer during scene edits
+                                # ========================================
+                                viewer=viewer,
+                                # ========================================
+                                # MODIFICATION END: lock live viewer during scene edits
+                                # ========================================
                             )
                         )
                         if applied:
+                            # ========================================
+                            # MODIFICATION START: rebind controller and viewer after collision recompile
+                            # ========================================
                             model, data = new_model, new_data
                             (
                                 arm_q,
@@ -674,6 +750,9 @@ def run_twin_sim_mujoco(
                                         data,
                                     )
                                 )
+                            # ========================================
+                            # MODIFICATION END: rebind controller and viewer after collision recompile
+                            # ========================================
                         scene_mailbox.report_apply_error(None)
                     except Exception as error:
                         scene_mailbox.report_apply_error(error)
