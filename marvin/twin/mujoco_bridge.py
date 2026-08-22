@@ -74,9 +74,20 @@ ARM_KP = np.full(7, 12000.0)
 ARM_KD = np.full(7, 600.0)
 GRIP_KP, GRIP_KV, GRIP_FORCE = 200.0, 10.0, 200.0
 DEFAULT_MUJOCO_CONTROL_HZ = 1000.0
+OBJECT_CONTACT_PRIORITY = 1
+OBJECT_CONTACT_SOLREF = (0.003, 1.0)
+OBJECT_CONTACT_SOLIMP = (0.95, 0.99, 0.001, 0.5, 2.0)
 # ========================================
 # MODIFICATION END: explicit arm PD gains and URDF torque limits
 # ========================================
+
+
+def _configure_object_contact(object_geom):
+    """Prefer the object's firm contact parameters for gripper contacts."""
+
+    object_geom.priority = OBJECT_CONTACT_PRIORITY
+    object_geom.solref = list(OBJECT_CONTACT_SOLREF)
+    object_geom.solimp = list(OBJECT_CONTACT_SOLIMP)
 
 
 def _resolve_mesh(pkg_path, urdf_dir):
@@ -282,6 +293,7 @@ class MujocoSceneEditor:
         self.scene_spec.object_geom.friction = list(
             obstacle["friction"]
         )
+        _configure_object_contact(self.scene_spec.object_geom)
         # ========================================
         # MODIFICATION START: preserve edited object friction on contact pair
         # ========================================
@@ -534,6 +546,7 @@ def build_marvin_runtime(
             geom.contype, geom.conaffinity = 0, 0
         if scene == "pickplace":
             scene_spec = scenes.add_pickplace_mujoco(spec)
+            _configure_object_contact(scene_spec.object_geom)
         else:
             raise ValueError(
                 f"unknown scene {scene!r} (choose from {scenes.SCENES})"

@@ -45,6 +45,44 @@ def test_pickplace_model_has_one_fixed_tabletop_and_one_free_object():
     ) == -1
 
 
+def test_scene_object_uses_stiff_high_priority_gripper_contact():
+    runtime = build_marvin_runtime(
+        scene="pickplace",
+        control_hz=1000.0,
+    )
+    model = runtime.model
+    object_geom = model.geom("scene_object_geom")
+
+    assert object_geom.priority[0] == 1
+    assert object_geom.solref == pytest.approx(
+        np.array([0.003, 1.0])
+    )
+    assert object_geom.solimp == pytest.approx(
+        np.array([0.95, 0.99, 0.001, 0.5, 2.0])
+    )
+
+    configuration = default_scene_configuration()
+    model, _, applied = runtime.scene_editor.apply(
+        {
+            "config_revision": 2,
+            "configuration": configuration,
+            "object_pose_source": "configured",
+        },
+        model,
+        mujoco.MjData(model),
+    )
+    object_geom = model.geom("scene_object_geom")
+
+    assert applied is True
+    assert object_geom.priority[0] == 1
+    assert object_geom.solref == pytest.approx(
+        np.array([0.003, 1.0])
+    )
+    assert object_geom.solimp == pytest.approx(
+        np.array([0.95, 0.99, 0.001, 0.5, 2.0])
+    )
+
+
 def test_object_uses_gravity_and_settles_on_floating_tabletop():
     runtime = build_marvin_runtime(
         scene="pickplace",
