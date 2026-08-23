@@ -17,20 +17,23 @@ from marvin.twin.scene_sync import SceneMailbox
 from marvin.scenes import default_scene_configuration
 
 
-def test_pickplace_model_has_one_fixed_tabletop_and_one_free_object():
+def test_pickplace_model_has_one_fixed_tabletop_and_two_free_objects():
     runtime = build_marvin_runtime(
         scene="pickplace",
         control_hz=1000.0,
     )
     model = runtime.model
 
-    assert model.ngeom == runtime.robot_geom_count + 3
+    assert model.ngeom == runtime.robot_geom_count + 4
     tabletop_id = model.geom("scene_tabletop").id
     assert model.geom("scene_tabletop").type[0] == (
         mujoco.mjtGeom.mjGEOM_BOX
     )
     assert model.geom_bodyid[tabletop_id] == 0
     assert model.joint("scene_object_free").type[0] == (
+        mujoco.mjtJoint.mjJNT_FREE
+    )
+    assert model.joint("scene_target_free").type[0] == (
         mujoco.mjtJoint.mjJNT_FREE
     )
     assert mujoco.mj_name2id(
@@ -52,8 +55,10 @@ def test_scene_object_uses_stiff_high_priority_gripper_contact():
     )
     model = runtime.model
     object_geom = model.geom("scene_object_geom")
+    target_geom = model.geom("scene_target_geom")
 
     assert object_geom.priority[0] == 1
+    assert target_geom.priority[0] == 1
     assert object_geom.solref == pytest.approx(
         np.array([0.003, 1.0])
     )
@@ -627,6 +632,10 @@ def test_sim_loop_applies_scene_mailbox_and_publishes_actual_pose():
     assert physics["applied_revision"] == 2
     assert physics["object_pose_wxyz"][:3] == pytest.approx(
         [0.45, 0.1, 0.75],
+        abs=0.002,
+    )
+    assert physics["target_pose_wxyz"][:3] == pytest.approx(
+        configuration["target"]["pose_wxyz"][:3],
         abs=0.002,
     )
     assert adapter.publish_count > 1

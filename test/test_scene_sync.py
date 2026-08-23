@@ -3,7 +3,53 @@
 # ========================================
 # MODIFICATION START: verify non-blocking scene synchronization
 # ========================================
-from marvin.twin.scene_sync import SceneMailbox, SceneSynchronizer
+from unittest.mock import patch
+
+from marvin.twin.scene_sync import (
+    SceneMailbox,
+    SceneSynchronizer,
+    WorkcellSceneClient,
+)
+
+
+class FakeHttpResponse:
+    status = 200
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, _error_type, _error, _traceback):
+        return False
+
+    @staticmethod
+    def read():
+        return b'{"enabled": true, "config_revision": 1}'
+
+
+class FakeOpener:
+    @staticmethod
+    def open(_request, timeout):
+        assert timeout == 0.2
+        return FakeHttpResponse()
+
+
+def test_workcell_scene_client_bypasses_workstation_http_proxy():
+    captured = {}
+
+    def fake_build_opener(proxy_handler):
+        captured.update(proxy_handler.proxies)
+        return FakeOpener()
+
+    with patch(
+        "marvin.twin.scene_sync.build_opener",
+        side_effect=fake_build_opener,
+    ):
+        snapshot = WorkcellSceneClient(
+            base_url="http://172.31.13.2:8000",
+        ).snapshot()
+
+    assert captured == {}
+    assert snapshot["config_revision"] == 1
 
 
 def scene_snapshot(config_revision):
@@ -15,8 +61,10 @@ def scene_snapshot(config_revision):
         "configuration": {
             "table": {},
             "object": {},
+            "target": {},
         },
         "actual_object_pose_wxyz": [0.0] * 7,
+        "actual_target_pose_wxyz": [0.0] * 7,
         "object_pose_source": "configured",
     }
 
@@ -33,12 +81,14 @@ def test_scene_mailbox_is_latest_only():
         {
             "applied_revision": 2,
             "object_pose_wxyz": [0.0] * 7,
+            "target_pose_wxyz": [2.0] * 7,
         }
     )
     mailbox.publish_physics(
         {
             "applied_revision": 3,
             "object_pose_wxyz": [1.0] * 7,
+            "target_pose_wxyz": [3.0] * 7,
         }
     )
 
@@ -61,11 +111,13 @@ class FakeSceneClient:
         *,
         applied_revision,
         object_pose_wxyz,
+        target_pose_wxyz,
     ):
         self.physics_calls.append(
             {
                 "applied_revision": applied_revision,
                 "object_pose_wxyz": list(object_pose_wxyz),
+                "target_pose_wxyz": list(target_pose_wxyz),
             }
         )
         return self.scene_snapshot
@@ -93,6 +145,15 @@ def test_synchronizer_pulls_each_revision_once_and_publishes_latest_physics():
                 0.0,
                 0.0,
             ],
+            "target_pose_wxyz": [
+                0.55,
+                0.15,
+                0.625,
+                1.0,
+                0.0,
+                0.0,
+                0.0,
+            ],
         }
     )
     synchronizer._sync_once()
@@ -106,6 +167,15 @@ def test_synchronizer_pulls_each_revision_once_and_publishes_latest_physics():
             "object_pose_wxyz": [
                 0.55,
                 0.0,
+                0.625,
+                1.0,
+                0.0,
+                0.0,
+                0.0,
+            ],
+            "target_pose_wxyz": [
+                0.55,
+                0.15,
                 0.625,
                 1.0,
                 0.0,

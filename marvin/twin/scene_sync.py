@@ -7,20 +7,86 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from copy import deepcopy
-from pathlib import Path
-import sys
+import json
+import math
 import threading
+from urllib.error import HTTPError, URLError
+from urllib.request import ProxyHandler, Request, build_opener
 
-from ..project_paths import resolve_tianji_base_root
-
-
-TIANJI_BASE_ROOT = Path(resolve_tianji_base_root()).resolve()
-if str(TIANJI_BASE_ROOT) not in sys.path:
-    sys.path.insert(0, str(TIANJI_BASE_ROOT))
-
-from SDK_curobo.scene_service_client import (  # noqa: E402
-    CuroboSceneClient,
+SCENE_API_BASE = (
+    "/api/extensions/jodell.workcell.pickplace-scene/v1/scene"
 )
+
+
+class WorkcellSceneClient:
+    """Small HTTP client for the model Extension's public scene API."""
+
+    def __init__(self, *, base_url=None, timeout_s=0.2, opener=None):
+        self.base_url = str(base_url or "http://127.0.0.1:8000").rstrip("/")
+        self.timeout_s = float(timeout_s)
+        if not self.base_url:
+            raise ValueError("scene base_url must not be empty")
+        if not math.isfinite(self.timeout_s) or self.timeout_s <= 0.0:
+            raise ValueError("scene timeout_s must be positive and finite")
+        # The simulation network is intentionally internal.  Workstation proxy
+        # variables must never redirect this Capability request off the bridge.
+        self._opener = (
+            build_opener(ProxyHandler({})).open
+            if opener is None
+            else opener
+        )
+
+    def _request(self, method, path, payload=None):
+        data = None
+        headers = {}
+        if payload is not None:
+            data = json.dumps(payload, allow_nan=False).encode("utf-8")
+            headers["Content-Type"] = "application/json"
+        request = Request(
+            self.base_url + path,
+            data=data,
+            headers=headers,
+            method=method,
+        )
+        try:
+            response = self._opener(request, timeout=self.timeout_s)
+        except HTTPError as error:
+            response = error
+        except (URLError, TimeoutError, OSError) as error:
+            raise RuntimeError("workcell scene API is unavailable") from error
+        with response:
+            status = int(getattr(response, "status", 200))
+            try:
+                body = json.loads(response.read().decode("utf-8"))
+            except (UnicodeDecodeError, json.JSONDecodeError) as error:
+                raise RuntimeError("workcell scene API returned invalid JSON") from error
+        if not isinstance(body, Mapping):
+            raise RuntimeError("workcell scene API returned a non-object response")
+        if status >= 400 or body.get("ok") is False:
+            raise RuntimeError(
+                str(body.get("message") or f"workcell scene HTTP {status}")
+            )
+        return dict(body)
+
+    def snapshot(self):
+        return self._request("GET", SCENE_API_BASE)
+
+    def publish_physics(
+        self,
+        *,
+        applied_revision,
+        object_pose_wxyz,
+        target_pose_wxyz,
+    ):
+        return self._request(
+            "POST",
+            f"{SCENE_API_BASE}/physics",
+            {
+                "applied_revision": applied_revision,
+                "object_pose_wxyz": list(object_pose_wxyz),
+                "target_pose_wxyz": list(target_pose_wxyz),
+            },
+        )
 
 
 class SceneMailbox:
@@ -106,7 +172,7 @@ class SceneSynchronizer:
             raise ValueError("poll_interval_s must be positive")
         self.mailbox = SceneMailbox() if mailbox is None else mailbox
         self.client = (
-            CuroboSceneClient(
+            WorkcellSceneClient(
                 base_url=base_url,
                 timeout_s=0.2,
             )
@@ -170,6 +236,7 @@ class SceneSynchronizer:
                 self.client.publish_physics(
                     applied_revision=physics["applied_revision"],
                     object_pose_wxyz=physics["object_pose_wxyz"],
+                    target_pose_wxyz=physics["target_pose_wxyz"],
                 )
 
         self._update_status(

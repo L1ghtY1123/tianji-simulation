@@ -254,23 +254,34 @@ class MujocoSceneEditor:
         ]
 
     @staticmethod
-    def _free_joint_addresses(model):
-        joint = model.joint("scene_object_free")
+    def _free_joint_addresses(model, joint_name):
+        joint = model.joint(joint_name)
         return int(joint.qposadr[0]), int(joint.dofadr[0])
 
-    def _actual_object_pose(self, model, data):
-        position_start, _ = self._free_joint_addresses(model)
+    def _actual_scene_pose(self, model, data, joint_name):
+        position_start, _ = self._free_joint_addresses(model, joint_name)
         pose = np.asarray(
             data.qpos[position_start : position_start + 7],
             dtype=np.float64,
         ).copy()
         quaternion_norm = np.linalg.norm(pose[3:])
         if quaternion_norm <= 1e-12:
-            raise ValueError("MuJoCo object quaternion is degenerate")
+            raise ValueError(f"MuJoCo {joint_name} quaternion is degenerate")
         pose[3:] /= quaternion_norm
         return pose.tolist()
 
-    def _write_spec(self, configuration, object_pose_wxyz):
+    def _actual_object_pose(self, model, data):
+        return self._actual_scene_pose(model, data, "scene_object_free")
+
+    def _actual_target_pose(self, model, data):
+        return self._actual_scene_pose(model, data, "scene_target_free")
+
+    def _write_spec(
+        self,
+        configuration,
+        object_pose_wxyz,
+        target_pose_wxyz,
+    ):
         """Write one validated scene revision into the canonical MJCF spec."""
 
         # ========================================
@@ -310,6 +321,30 @@ class MujocoSceneEditor:
             combined_friction[1],
             combined_friction[2],
             combined_friction[2],
+        ]
+
+        target = configuration["target"]
+        self.scene_spec.target_body.pos = list(target_pose_wxyz[:3])
+        self.scene_spec.target_body.quat = list(target_pose_wxyz[3:])
+        self.scene_spec.target_geom.size = [
+            value / 2.0 for value in target["size_m"]
+        ]
+        self.scene_spec.target_geom.mass = target["mass_kg"]
+        self.scene_spec.target_geom.friction = list(target["friction"])
+        _configure_object_contact(self.scene_spec.target_geom)
+        target_friction = [
+            max(
+                float(self.scene_spec.tabletop_geom.friction[index]),
+                float(self.scene_spec.target_geom.friction[index]),
+            )
+            for index in range(3)
+        ]
+        self.scene_spec.table_target_pair.friction = [
+            target_friction[0],
+            target_friction[0],
+            target_friction[1],
+            target_friction[2],
+            target_friction[2],
         ]
         # ========================================
         # MODIFICATION END: preserve edited object friction on contact pair
@@ -355,55 +390,64 @@ class MujocoSceneEditor:
             raise ValueError("scene object pose source is invalid")
 
         current_object_pose = self._actual_object_pose(model, data)
+        current_target_pose = self._actual_target_pose(model, data)
         if source == "preserve_table_relative":
             old_world_from_table = self._pose_matrix(
                 self.configuration["table"]["pose_wxyz"]
             )
-            world_from_object = self._pose_matrix(current_object_pose)
-            table_from_object = (
-                np.linalg.inv(old_world_from_table)
-                @ world_from_object
+            new_world_from_table = self._pose_matrix(
+                configuration["table"]["pose_wxyz"]
             )
-            # ========================================
-            # MODIFICATION START: preserve tabletop support during resize
-            # ========================================
-            table_from_object[2, 3] += 0.5 * (
+            height_delta = 0.5 * (
                 configuration["table"]["size_m"][2]
                 - self.configuration["table"]["size_m"][2]
             )
-            # ========================================
-            # MODIFICATION END: preserve tabletop support during resize
-            # ========================================
-            requested_world_from_object = (
-                self._pose_matrix(
-                    configuration["table"]["pose_wxyz"]
+
+            def preserve_table_relative(current_pose):
+                table_from_body = (
+                    np.linalg.inv(old_world_from_table)
+                    @ self._pose_matrix(current_pose)
                 )
-                @ table_from_object
-            )
-            requested_object_pose = self._matrix_pose_wxyz(
-                requested_world_from_object
-            )
+                table_from_body[2, 3] += height_delta
+                return self._matrix_pose_wxyz(
+                    new_world_from_table @ table_from_body
+                )
+
+            requested_object_pose = preserve_table_relative(current_object_pose)
+            requested_target_pose = preserve_table_relative(current_target_pose)
         else:
             requested_object_pose = list(
                 configuration["object"]["pose_wxyz"]
             )
+            requested_target_pose = list(
+                configuration["target"]["pose_wxyz"]
+            )
 
-        self._write_spec(configuration, requested_object_pose)
+        self._write_spec(
+            configuration,
+            requested_object_pose,
+            requested_target_pose,
+        )
         # ========================================
         # MODIFICATION START: safely recompile canonical MJCF scene geometry
         # ========================================
         viewer_lock = nullcontext() if viewer is None else viewer.lock()
         with viewer_lock:
             new_model, new_data = self.spec.recompile(model, data)
-            position_start, velocity_start = self._free_joint_addresses(
-                new_model
-            )
-            new_data.qpos[
-                position_start : position_start + 7
-            ] = requested_object_pose
-            new_data.qvel[
-                velocity_start : velocity_start + 6
-            ] = 0.0
+            for joint_name, requested_pose in (
+                ("scene_object_free", requested_object_pose),
+                ("scene_target_free", requested_target_pose),
+            ):
+                position_start, velocity_start = self._free_joint_addresses(
+                    new_model,
+                    joint_name,
+                )
+                new_data.qpos[
+                    position_start : position_start + 7
+                ] = requested_pose
+                new_data.qvel[
+                    velocity_start : velocity_start + 6
+                ] = 0.0
             mujoco.mj_forward(new_model, new_data)
         # ========================================
         # MODIFICATION END: safely recompile canonical MJCF scene geometry
@@ -421,6 +465,7 @@ class MujocoSceneEditor:
         return {
             "applied_revision": self.applied_revision,
             "object_pose_wxyz": self._actual_object_pose(model, data),
+            "target_pose_wxyz": self._actual_target_pose(model, data),
         }
 
 
@@ -547,6 +592,7 @@ def build_marvin_runtime(
         if scene == "pickplace":
             scene_spec = scenes.add_pickplace_mujoco(spec)
             _configure_object_contact(scene_spec.object_geom)
+            _configure_object_contact(scene_spec.target_geom)
         else:
             raise ValueError(
                 f"unknown scene {scene!r} (choose from {scenes.SCENES})"
