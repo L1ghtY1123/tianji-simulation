@@ -547,7 +547,7 @@
     <visual>
       <origin xyz="0 0 0" rpy="0 0 0" />
       <geometry>
-        <mesh filename="package://rag100_050/meshes/gripRAG_Base.STL" />
+        <mesh filename="package://rag100_050/meshes/gripRAG_Base_wireless.STL" />
       </geometry>
       <material name="">
         <color rgba="0.79216 0.81961 0.93333 1" />
@@ -556,7 +556,7 @@
     <collision>
       <origin xyz="0 0 0" rpy="0 0 0" />
       <geometry>
-        <mesh filename="package://rag100_050/meshes/gripRAG_Base.STL" />
+        <mesh filename="package://rag100_050/meshes/gripRAG_Base_wireless.STL" />
       </geometry>
     </collision>
   </link>
@@ -813,7 +813,7 @@
     <visual>
       <origin xyz="0 0 0" rpy="0 0 0" />
       <geometry>
-        <mesh filename="package://rag100_050/meshes/gripRAG_Base.STL" />
+        <mesh filename="package://rag100_050/meshes/gripRAG_Base_wireless.STL" />
       </geometry>
       <material name="">
         <color rgba="0.79216 0.81961 0.93333 1" />
@@ -822,7 +822,7 @@
     <collision>
       <origin xyz="0 0 0" rpy="0 0 0" />
       <geometry>
-        <mesh filename="package://rag100_050/meshes/gripRAG_Base.STL" />
+        <mesh filename="package://rag100_050/meshes/gripRAG_Base_wireless.STL" />
       </geometry>
     </collision>
   </link>

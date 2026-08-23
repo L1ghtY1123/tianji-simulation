@@ -35,7 +35,7 @@ def test_sim_console_default_web_wait_covers_curobo_startup_budget():
     )
 
     match = re.search(
-        r"TIANJI_WEB_WAIT_SECONDS\s+marvin_web readiness timeout "
+        r"TIANJI_WEB_WAIT_SECONDS\s+Web console readiness timeout "
         r"\(default: (\d+)\)",
         completed.stdout,
     )
@@ -83,7 +83,11 @@ def test_docker_console_uses_image_runtime_and_simulation_network_defaults():
     assert 'BASH_SOURCE[0]' in source
     assert 'TIANJI_BASE_ROOT' in source
     assert 'CONDA_PREFIX' not in source
+    assert 'jodell-console:${version}' in source
     assert 'tianji-base-console:${version}-cpu' in source
+    assert 'CONSOLE_RUNTIME=extension' in source
+    assert '-m tianji_web' in source
+    assert '--profile marvin' in source
     assert '--entrypoint /usr/local/bin/python' in source
     assert 'docker run --detach ${CUROBO_GPU:+--gpus all}' in source
     assert "/home/" not in source
@@ -102,8 +106,10 @@ def test_mujoco_twin_connects_to_web_owned_scene_service():
         SIMULATION_ROOT / "scripts" / "run_mujoco_docker.sh"
     ).read_text(encoding="utf-8")
 
-    assert 'PLANNER_HOST="${TIANJI_SIM_CONSOLE_IP:-172.30.0.2}"' in source
-    assert '--curobo-host "$PLANNER_HOST"' in source
+    assert 'SCENE_HOST="${TIANJI_SIM_CONSOLE_IP:-172.30.0.2}"' in source
+    assert 'SCENE_PORT="${TIANJI_SCENE_PORT:-8000}"' in source
+    assert '--curobo-host "$SCENE_HOST"' in source
+    assert '--curobo-port "$SCENE_PORT"' in source
 
 
 # ========================================
@@ -112,12 +118,13 @@ def test_mujoco_twin_connects_to_web_owned_scene_service():
 # ========================================
 # MODIFICATION START: require the simulation console to load cuRobo V2 source
 # ========================================
-def test_curobo_console_mounts_v2_source_and_checks_required_api():
+def test_curobo_console_supports_extension_image_and_legacy_v2_source():
     source = (
         SIMULATION_ROOT / "scripts" / "sim_console_docker.sh"
     ).read_text(encoding="utf-8")
 
     assert "TIANJI_CUROBO_ROOT" in source
+    assert 'IMAGE="jodell-console:${version}"' in source
     assert "$CUROBO_ROOT/curobo:$CUROBO_PYTHON_ROOT/curobo:ro" in source
     assert "PYTHONPATH=$CUROBO_PYTHON_ROOT:$BASE_ROOT" in source
     assert "from curobo.types import ToolPoseCriteria" in source
@@ -140,6 +147,19 @@ def test_conda_console_launcher_delegates_to_isolated_sim_console():
 
 def test_web_simulation_ip_is_configurable_without_automatic_connect():
     tianji_base = SIMULATION_ROOT.parent / "tianji_base"
+    extension_entry = tianji_base / "tianji_web" / "__main__.py"
+    if extension_entry.is_file():
+        source = extension_entry.read_text(encoding="utf-8")
+        deployment = (
+            tianji_base / "tianji_web" / "core" / "deployment.py"
+        ).read_text(encoding="utf-8")
+
+        assert '"--default-robot-ip"' in source
+        assert 'choices=("core", "marvin")' in source
+        assert 'choices=VALID_RUNTIME_MODES' in source
+        assert "JODELL_DEFAULT_ROBOT_IP" in deployment
+        return
+
     web_source = (tianji_base / "marvin_web.py").read_text(encoding="utf-8")
     template = (
         tianji_base / "web" / "templates" / "index.html"

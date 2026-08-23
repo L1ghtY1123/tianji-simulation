@@ -12,12 +12,12 @@ readonly SUBNET="${TIANJI_SIM_SUBNET:-172.30.0.0/24}"
 readonly BRIDGE_IP="${TIANJI_SIM_BRIDGE_IP:-172.30.0.1}"
 readonly TWIN_IP="${TIANJI_MUJOCO_IP:-172.30.0.3}"
 # ========================================
-# MODIFICATION START: connect physics to Web-owned scene service
+# MODIFICATION START: connect physics to the Web-owned Scene Capability
 # ========================================
-readonly PLANNER_HOST="${TIANJI_SIM_CONSOLE_IP:-172.30.0.2}"
-readonly PLANNER_PORT="${TIANJI_CUROBO_PORT:-8010}"
+readonly SCENE_HOST="${TIANJI_SIM_CONSOLE_IP:-172.30.0.2}"
+readonly SCENE_PORT="${TIANJI_SCENE_PORT:-8000}"
 # ========================================
-# MODIFICATION END: connect physics to Web-owned scene service
+# MODIFICATION END: connect physics to the Web-owned Scene Capability
 # ========================================
 readonly CONTAINER="${TIANJI_MUJOCO_CONTAINER:-marvin-mujoco-twin}"
 VERSION="$(tr -d '[:space:]' <"$SIM_ROOT/docker/mujoco/VERSION")"
@@ -277,19 +277,23 @@ run_twin() {
     # getpass.getuser()(torch 等库 import 时会调)不落到 pwd.getpwuid 而失败。
     --env USER="$(id -un)"
     --env LOGNAME="$(id -un)"
+    --env "NO_PROXY=localhost,127.0.0.1,::1,$SCENE_HOST"
+    --env "no_proxy=localhost,127.0.0.1,::1,$SCENE_HOST"
   )
   # ========================================
-  # MODIFICATION START: consume canonical scene from Web container
+  # MODIFICATION START: consume canonical scene from the Web Extension
   # ========================================
   twin_args=(
     --bind-ip 0.0.0.0
     --scene "$SCENE"
     --no-curobo-service
-    --curobo-host "$PLANNER_HOST"
-    --curobo-port "$PLANNER_PORT"
+    # run_digital_twin.py keeps these legacy option names for CLI compatibility;
+    # they now identify the Web host and port used by SceneSynchronizer.
+    --curobo-host "$SCENE_HOST"
+    --curobo-port "$SCENE_PORT"
   )
   # ========================================
-  # MODIFICATION END: consume canonical scene from Web container
+  # MODIFICATION END: consume canonical scene from the Web Extension
   # ========================================
 
   configure_gpu docker_args
@@ -300,11 +304,6 @@ run_twin() {
       --volume "$SIM_ROOT:$SIM_ROOT:ro"
       --workdir "$SIM_ROOT"
     )
-    # scenes.py 的 pickplace 几何来自 tianji_base/SDK_curobo.scene_config —— 挂载同级 tianji_base 只读
-    _tb="$(cd -- "$SIM_ROOT/.." && pwd -P)/tianji_base"
-    if [[ -d "$_tb/SDK_curobo" ]]; then
-      docker_args+=(--volume "$_tb:$_tb:ro" --env "TIANJI_BASE_ROOT=$_tb")
-    fi
     log "source: live mount from $SIM_ROOT (Python edits need no rebuild)"
   else
     docker_args+=(--label tianji.mujoco-twin.source=image)

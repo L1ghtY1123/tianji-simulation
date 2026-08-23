@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run a SIM-ONLY marvin_web console in Docker while the host console remains
+# Run a SIM-ONLY console in Docker while the host console remains
 # available for the real robot.
 #
 # Safety properties (load-bearing):
@@ -24,10 +24,25 @@ SIM_ROOT="$(cd -- "$SCRIPT_DIR/.." && pwd -P)"
 WORKSPACE_ROOT="$(cd -- "$SIM_ROOT/.." && pwd -P)"
 readonly SCRIPT_DIR SIM_ROOT WORKSPACE_ROOT
 readonly BASE_ROOT="${TIANJI_BASE_ROOT:-$WORKSPACE_ROOT/tianji_base}"
+CONSOLE_RUNTIME=legacy
+if [[ -f "$BASE_ROOT/tianji_web/__main__.py" ]]; then
+  CONSOLE_RUNTIME=extension
+fi
+readonly CONSOLE_RUNTIME
 # ========================================
 # MODIFICATION START: locate the checked-out cuRobo V2 Python package
 # ========================================
-readonly CUROBO_ROOT="${TIANJI_CUROBO_ROOT:-$WORKSPACE_ROOT/curobo}"
+CUROBO_ROOT="${TIANJI_CUROBO_ROOT:-}"
+if [[ -z "$CUROBO_ROOT" ]]; then
+  for candidate in "$WORKSPACE_ROOT/curobo" "$WORKSPACE_ROOT/../curobo"; do
+    if [[ -f "$candidate/curobo/types.py" ]]; then
+      CUROBO_ROOT="$(cd -- "$candidate" && pwd -P)"
+      break
+    fi
+  done
+fi
+CUROBO_ROOT="${CUROBO_ROOT:-$WORKSPACE_ROOT/curobo}"
+readonly CUROBO_ROOT
 readonly CUROBO_PYTHON_ROOT=/opt/tianji-curobo
 CUROBO_MOUNT_ARGS=()
 CUROBO_ENV_ARGS=()
@@ -58,7 +73,7 @@ readonly IMAGE_OVERRIDE="${TIANJI_SIM_DOCKER_IMAGE:-}"
 # ========================================
 # MODIFICATION START: invalidate containers that lack the cuRobo V2 source mount
 # ========================================
-readonly RUNTIME_SCHEMA=full-image-live-source-v2
+readonly RUNTIME_SCHEMA="full-image-live-source-v3-$CONSOLE_RUNTIME"
 # ========================================
 # MODIFICATION END: invalidate containers that lack the cuRobo V2 source mount
 # ========================================
@@ -74,7 +89,12 @@ readonly HOST_CAMERA_PORT="${TIANJI_ISAAC_CAMERA_PORT:-$CAMERA_PORT}"
 readonly CAMERA_URL="http://$BRIDGE_IP:$CAMERA_PORT"
 readonly HOST_CAMERA_HEALTH="http://127.0.0.1:$HOST_CAMERA_PORT/v1/health"
 readonly PROXY_CAMERA_HEALTH="$CAMERA_URL/v1/health"
-readonly WEB_HEALTH="http://$CONTAINER_IP:$WEB_PORT/api/health"
+if [[ "$CONSOLE_RUNTIME" == extension ]]; then
+  WEB_HEALTH="http://$CONTAINER_IP:$WEB_PORT/api/core/v1/health"
+else
+  WEB_HEALTH="http://$CONTAINER_IP:$WEB_PORT/api/health"
+fi
+readonly WEB_HEALTH
 readonly INSTANCE="${TIANJI_SIM_INSTANCE:-default}"
 
 ACTION=start
@@ -128,7 +148,12 @@ die() {
 }
 
 usage() {
-  local image_description=${IMAGE_OVERRIDE:-'tianji-base-console:<docker/VERSION>-cpu'}
+  local image_description
+  if [[ "$CONSOLE_RUNTIME" == extension ]]; then
+    image_description=${IMAGE_OVERRIDE:-'jodell-console:<docker/VERSION>'}
+  else
+    image_description=${IMAGE_OVERRIDE:-'tianji-base-console:<docker/VERSION>-cpu'}
+  fi
   # ========================================
   # MODIFICATION START: document the cuRobo V2 source override
   # ========================================
@@ -170,7 +195,7 @@ Optional environment overrides:
   TIANJI_ISAAC_CAMERA_PORT     host Isaac camera port (default: $HOST_CAMERA_PORT)
   TIANJI_SIM_CAMERA_PORT       internal proxy camera port (default: $CAMERA_PORT)
   TIANJI_CAMERA_WAIT_SECONDS   Isaac camera readiness timeout (default: 30)
-  TIANJI_WEB_WAIT_SECONDS      marvin_web readiness timeout (default: 180)
+  TIANJI_WEB_WAIT_SECONDS      Web console readiness timeout (default: 180)
   TIANJI_WEB_STOP_SECONDS      graceful recorder shutdown timeout (default: 150)
 EOF
   # ========================================
@@ -189,22 +214,32 @@ resolve_image() {
     die "could not read base console image version from $version_file"
   [[ "$version" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]] || \
     die "invalid base console image version in $version_file: $version"
-  IMAGE="tianji-base-console:${version}-cpu"
+  if [[ "$CONSOLE_RUNTIME" == extension ]]; then
+    IMAGE="jodell-console:${version}"
+  else
+    IMAGE="tianji-base-console:${version}-cpu"
+  fi
   if ((ENABLE_CUROBO == 1)); then
-    IMAGE="tianji-base-console:${version}-curobo"
     CUROBO_GPU=1
     # ========================================
     # MODIFICATION START: mount cuRobo V2 instead of the stale image package
     # ========================================
     [[ -f "$CUROBO_ROOT/curobo/types.py" ]] || \
-      die "cuRobo V2 source not found at $CUROBO_ROOT/curobo/types.py (set TIANJI_CUROBO_ROOT)"
+      die "stable cuRobo V2 source not found (set TIANJI_CUROBO_ROOT)"
     CUROBO_MOUNT_ARGS=(
       --volume "$CUROBO_ROOT/curobo:$CUROBO_PYTHON_ROOT/curobo:ro"
     )
     CUROBO_ENV_ARGS=(
       --env "PYTHONPATH=$CUROBO_PYTHON_ROOT:$BASE_ROOT"
     )
-    log "cuRobo:使用 GPU 镜像 $IMAGE + V2 源码 $CUROBO_ROOT"
+    if [[ "$CONSOLE_RUNTIME" == extension ]]; then
+      # The Core/Extension app and all planning integration come from BASE_ROOT;
+      # only the stable user's cuRobo V2 Python package overrides the old image.
+      log "cuRobo: using stable V2 source $CUROBO_ROOT with architecture image $IMAGE"
+    else
+      IMAGE="tianji-base-console:${version}-curobo"
+      log "cuRobo: using GPU image $IMAGE + V2 source $CUROBO_ROOT"
+    fi
     # ========================================
     # MODIFICATION END: mount cuRobo V2 instead of the stale image package
     # ========================================
@@ -575,6 +610,14 @@ ensure_image() {
   elif [[ -n "$IMAGE_OVERRIDE" ]]; then
     log "overridden image $IMAGE is not cached; pulling it before joining the internal network"
     docker pull "$IMAGE"
+  elif [[ "$CONSOLE_RUNTIME" == extension ]]; then
+    local image_helper="$BASE_ROOT/scripts/lib/ensure_registry_image.sh"
+    [[ -r "$image_helper" ]] || \
+      die "architecture image is not cached and registry helper is missing: $image_helper"
+    # shellcheck source=/dev/null
+    source "$image_helper"
+    tianji_ensure_image "$IMAGE" || \
+      die "could not obtain architecture console image $IMAGE"
   else
     local image_helper="$BASE_ROOT/scripts/console_image_bundle.sh"
     [[ -x "$image_helper" ]] || \
@@ -587,15 +630,24 @@ ensure_image() {
 check_base_checkout() {
   local required
   [[ -d "$BASE_ROOT" ]] || die "tianji_base not found at $BASE_ROOT (set TIANJI_BASE_ROOT to override)"
-  for required in \
-    "$BASE_ROOT/marvin_web.py" \
-    "$BASE_ROOT/SDK_PYTHON/libMarvinSDK.so" \
-    "$BASE_ROOT/SDK_PYTHON/libKine.so"; do
-    [[ -e "$required" ]] || die "required tianji_base dependency missing: $required"
-  done
-  if [[ "$CAMERA_MODE" == isaac ]]; then
-    [[ -e "$BASE_ROOT/marvin_sim_cameras.py" ]] || \
-      die "required Isaac camera client missing: $BASE_ROOT/marvin_sim_cameras.py"
+  if [[ "$CONSOLE_RUNTIME" == extension ]]; then
+    for required in \
+      "$BASE_ROOT/tianji_web/__main__.py" \
+      "$BASE_ROOT/extensions/adapters/marvin/vendor_sdk/libMarvinSDK.so" \
+      "$BASE_ROOT/extensions/adapters/marvin/vendor_sdk/libKine.so"; do
+      [[ -e "$required" ]] || die "required architecture dependency missing: $required"
+    done
+  else
+    for required in \
+      "$BASE_ROOT/marvin_web.py" \
+      "$BASE_ROOT/SDK_PYTHON/libMarvinSDK.so" \
+      "$BASE_ROOT/SDK_PYTHON/libKine.so"; do
+      [[ -e "$required" ]] || die "required tianji_base dependency missing: $required"
+    done
+    if [[ "$CAMERA_MODE" == isaac ]]; then
+      [[ -e "$BASE_ROOT/marvin_sim_cameras.py" ]] || \
+        die "required Isaac camera client missing: $BASE_ROOT/marvin_sim_cameras.py"
+    fi
   fi
 }
 
@@ -604,10 +656,14 @@ check_container_dependencies() {
   python_check=$'import flask, fcl, numpy, trimesh, yourdfpy\n'
   python_check+=$'from PIL import Image\n'
   python_check+=$'from lerobot.datasets.lerobot_dataset import LeRobotDataset\n'
-  python_check+=$'from SDK_PYTHON.fx_robot import Concise_Marvin_Robot\n'
-  python_check+=$'from SDK_PYTHON.fx_kine import Marvin_Kine\n'
-  if [[ "$CAMERA_MODE" == isaac ]]; then
-    python_check+=$'from marvin_sim_cameras import SimCameraClient\n'
+  if [[ "$CONSOLE_RUNTIME" == extension ]]; then
+    python_check+=$'import tianji_web\n'
+  else
+    python_check+=$'from SDK_PYTHON.fx_robot import Concise_Marvin_Robot\n'
+    python_check+=$'from SDK_PYTHON.fx_kine import Marvin_Kine\n'
+    if [[ "$CAMERA_MODE" == isaac ]]; then
+      python_check+=$'from marvin_sim_cameras import SimCameraClient\n'
+    fi
   fi
   # ========================================
   # MODIFICATION START: reject cuRobo images that cannot load the V2 constrained API
@@ -646,12 +702,13 @@ check_container_dependencies() {
 }
 
 validate_running_container() {
-  local ip cmd image entrypoint network_count network_mode
+  local ip cmd env image entrypoint network_count network_mode
   local configured_backend configured_camera configured_runtime
   ip="$(docker container inspect --format \
     "{{with index .NetworkSettings.Networks \"$NET\"}}{{.IPAddress}}{{end}}" \
     "$CONTAINER" 2>/dev/null || true)"
   cmd="$(docker container inspect --format '{{json .Config.Cmd}}' "$CONTAINER")"
+  env="$(docker container inspect --format '{{json .Config.Env}}' "$CONTAINER")"
   image="$(docker container inspect --format '{{.Config.Image}}' "$CONTAINER")"
   entrypoint="$(docker container inspect --format '{{json .Config.Entrypoint}}' "$CONTAINER")"
   network_count="$(docker container inspect --format '{{len .NetworkSettings.Networks}}' "$CONTAINER")"
@@ -674,21 +731,32 @@ validate_running_container() {
       "use --stop before replacing it"
   [[ "$configured_backend" == "$BACKEND" && "$configured_camera" == "$CAMERA_MODE" ]] || \
     die "running $CONTAINER is backend=$configured_backend/camera=$configured_camera, requested backend=$BACKEND/camera=$CAMERA_MODE; use --stop before switching"
-  [[ "$cmd" == *'--no-cameras'* && "$cmd" == *'--disable-physical-cameras'* ]] || \
-    die "running $CONTAINER does not fully disable physical cameras; use --stop before replacing it"
+  if [[ "$CONSOLE_RUNTIME" == extension ]]; then
+    [[ "$cmd" == *'-m'* && "$cmd" == *'tianji_web'* && \
+       "$cmd" == *'--profile'* && "$cmd" == *'marvin'* ]] || \
+      die "running $CONTAINER does not use the Core/Extension marvin profile; use --stop before replacing it"
+  else
+    [[ "$cmd" == *'--no-cameras'* && "$cmd" == *'--disable-physical-cameras'* ]] || \
+      die "running $CONTAINER does not fully disable physical cameras; use --stop before replacing it"
+  fi
   [[ "$cmd" == *'--runtime-mode'* && "$cmd" == *'simulation'* && \
      "$cmd" == *'--default-robot-ip'* && "$cmd" == *"$ROBOT_IP"* ]] || \
     die "running $CONTAINER lacks the requested simulation identity/default IP; use --stop before replacing it"
   if [[ "$CAMERA_MODE" == isaac ]]; then
-    [[ "$cmd" == *"$CAMERA_URL"* ]] || \
-      die "running $CONTAINER lacks the required Isaac camera URL; use --stop before replacing it"
-  elif [[ "$cmd" == *'--record-camera-url'* ]]; then
+    if [[ "$CONSOLE_RUNTIME" == extension ]]; then
+      [[ "$env" == *"JODELL_XINMING_SIM_CAMERA_URL=$CAMERA_URL"* ]] || \
+        die "running $CONTAINER lacks the required Isaac camera URL; use --stop before replacing it"
+    else
+      [[ "$cmd" == *"$CAMERA_URL"* ]] || \
+        die "running $CONTAINER lacks the required Isaac camera URL; use --stop before replacing it"
+    fi
+  elif [[ "$CONSOLE_RUNTIME" == legacy && "$cmd" == *'--record-camera-url'* ]]; then
     die "running $CONTAINER unexpectedly has a recording camera URL; use --stop before replacing it"
   fi
 }
 
 start_container() {
-  local -a web_command
+  local -a web_command environment_args
   require_managed_container
   if container_exists; then
     if container_running; then
@@ -701,15 +769,46 @@ start_container() {
     docker rm "$CONTAINER" >/dev/null
   fi
 
-  web_command=(
-    marvin_web.py --host 0.0.0.0 --port "$WEB_PORT"
-    --no-cameras --disable-physical-cameras
-    --runtime-mode simulation
-    --instance-name "Marvin ${BACKEND^} Sim Console"
-    --default-robot-ip "$ROBOT_IP"
-  )
-  if [[ "$CAMERA_MODE" == isaac ]]; then
-    web_command+=(--record-camera-url "$CAMERA_URL")
+  environment_args=()
+  if [[ "$CONSOLE_RUNTIME" == extension ]]; then
+    web_command=(
+      -m tianji_web
+      --profile marvin
+      --host 0.0.0.0
+      --port "$WEB_PORT"
+      --runtime-mode simulation
+      --instance-name "Marvin ${BACKEND^} Sim Console"
+      --default-robot-ip "$ROBOT_IP"
+    )
+    environment_args=(
+      --env JODELL_RUNTIME_MODE=simulation
+      --env "JODELL_INSTANCE_NAME=Marvin ${BACKEND^} Sim Console"
+      --env "JODELL_DEFAULT_ROBOT_IP=$ROBOT_IP"
+      --env JODELL_CUROBO_URL=http://127.0.0.1:8010
+      --env JODELL_CUROBO_CACHE=/tmp/jodell-curobo-cache
+    )
+    if [[ "$CAMERA_MODE" == isaac ]]; then
+      environment_args+=(--env "JODELL_XINMING_SIM_CAMERA_URL=$CAMERA_URL")
+    fi
+    if [[ -n "${TIANJI_DATA_DIR:-}" ]]; then
+      environment_args+=(--env "JODELL_LEROBOT_DATASET_ROOT=$BASE_ROOT/data")
+    fi
+    if ((ENABLE_CUROBO == 1)); then
+      # Explicit cuRobo startup must finish before Web is reported ready, as in
+      # the stable console. The Extension still owns the isolated GPU process.
+      environment_args+=(--env JODELL_CUROBO_AUTOSTART=1)
+    fi
+  else
+    web_command=(
+      marvin_web.py --host 0.0.0.0 --port "$WEB_PORT"
+      --no-cameras --disable-physical-cameras
+      --runtime-mode simulation
+      --instance-name "Marvin ${BACKEND^} Sim Console"
+      --default-robot-ip "$ROBOT_IP"
+    )
+    if [[ "$CAMERA_MODE" == isaac ]]; then
+      web_command+=(--record-camera-url "$CAMERA_URL")
+    fi
   fi
 
   log "starting $CONTAINER at $CONTAINER_IP on the internal-only network ($BACKEND, cameras=$CAMERA_MODE)"
@@ -724,6 +823,8 @@ start_container() {
     --label "tianji.sim-console.backend=$BACKEND" \
     --label "tianji.sim-console.camera-mode=$CAMERA_MODE" \
     --label "tianji.sim-console.runtime=$RUNTIME_SCHEMA" \
+    --label "jodell.runtime.mode=simulation" \
+    --label "jodell.instance=$INSTANCE" \
     --network "$NET" --ip "$CONTAINER_IP" \
     --user "$(id -u):$(id -g)" \
     --cap-drop ALL \
@@ -734,7 +835,10 @@ start_container() {
     --env XDG_CACHE_HOME=/tmp/.cache \
     --env PYTHONUNBUFFERED=1 \
     --env PYTHONDONTWRITEBYTECODE=1 \
+    --env "NO_PROXY=localhost,127.0.0.1,::1,$BRIDGE_IP,$CONTAINER_IP,$MUJOCO_IP" \
+    --env "no_proxy=localhost,127.0.0.1,::1,$BRIDGE_IP,$CONTAINER_IP,$MUJOCO_IP" \
     --env CUROBO_SERVICE_BIND_HOST=0.0.0.0 \
+    "${environment_args[@]}" \
     "${CUROBO_MOUNT_ARGS[@]}" \
     "${CUROBO_ENV_ARGS[@]}" \
     "${DATA_MOUNT_ARGS[@]}" \
@@ -752,7 +856,7 @@ start_container() {
 wait_for_web() {
   local deadline payload last='no response'
   deadline=$((SECONDS + WEB_WAIT_SECONDS))
-  log "waiting for marvin_web at $WEB_HEALTH"
+  log "waiting for Web console at $WEB_HEALTH"
   while ((SECONDS <= deadline)); do
     if ! container_running; then
       warn "$CONTAINER exited before becoming healthy"
@@ -762,13 +866,13 @@ wait_for_web() {
     if payload="$(curl_json "$WEB_HEALTH" 2>/dev/null)"; then
       last=$payload
       if printf '%s' "$payload" | json_true ok 2>/dev/null; then
-        log "marvin_web ready: $payload"
+        log "Web console ready: $payload"
         return 0
       fi
     fi
     sleep 0.5
   done
-  warn "marvin_web health timeout: $last"
+  warn "Web console health timeout: $last"
   print_container_diagnostics
   return 1
 }
