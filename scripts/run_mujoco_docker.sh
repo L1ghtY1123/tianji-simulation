@@ -6,7 +6,9 @@ set -Eeuo pipefail
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
 SIM_ROOT="$(cd -- "$SCRIPT_DIR/.." && pwd -P)"
-readonly SCRIPT_DIR SIM_ROOT
+BASE_ROOT="${TIANJI_BASE_ROOT:-$SIM_ROOT/../tianji_base}"
+PICKPLACE_SCENE_ROOT="${TIANJI_PICKPLACE_SCENE_ROOT:-$BASE_ROOT/extensions/models/pickplace-scene}"
+readonly SCRIPT_DIR SIM_ROOT BASE_ROOT PICKPLACE_SCENE_ROOT
 readonly NET="${TIANJI_SIM_DOCKER_NETWORK:-marvin-sim-net}"
 readonly SUBNET="${TIANJI_SIM_SUBNET:-172.30.0.0/24}"
 readonly BRIDGE_IP="${TIANJI_SIM_BRIDGE_IP:-172.30.0.1}"
@@ -75,7 +77,7 @@ controller closes UDP :4729 cleanly.
   --                     pass remaining arguments to run_digital_twin.py
 
 The twin is $TWIN_IP on the internal Docker network.  Pair it with:
-  scripts/sim_console_docker.sh --backend mujoco
+  scripts/sim_console_docker.sh --backend mujoco --with-curobo
 
 Local visible development (physics keeps running after this shell returns):
   $(basename "$0") --gui --detach
@@ -87,6 +89,10 @@ image instead.
 
 Deployment override:
   TIANJI_MUJOCO_IMAGE=registry.example/tianji/mujoco-twin:TAG $(basename "$0")
+
+Scene owner overrides:
+  TIANJI_BASE_ROOT=/path/to/tianji_base
+  TIANJI_PICKPLACE_SCENE_ROOT=/path/to/pickplace-scene
 EOF
 }
 
@@ -211,16 +217,25 @@ ensure_network() {
     die "network $NET has '$ipam', expected '$SUBNET $BRIDGE_IP'"
 }
 
+require_pickplace_scene_root() {
+  [[ -f "$PICKPLACE_SCENE_ROOT/scene_runtime/__init__.py" ]] || \
+    die "pick-place scene runtime not found at $PICKPLACE_SCENE_ROOT"
+}
+
 ensure_image() {
   if ((BUILD == 1)); then
+    require_pickplace_scene_root
     log "building $IMAGE from docker/mujoco/Dockerfile"
     docker build --file "$SIM_ROOT/docker/mujoco/Dockerfile" \
+      --build-context "tianji_base=$BASE_ROOT" \
       --build-arg "TIANJI_MUJOCO_VERSION=$VERSION" --tag "$IMAGE" "$SIM_ROOT"
   elif docker image inspect "$IMAGE" >/dev/null 2>&1; then
     log "using cached image $IMAGE"
   elif [[ "$IMAGE" == "$DEFAULT_IMAGE" ]]; then
+    require_pickplace_scene_root
     log "local image is absent; building $IMAGE"
     docker build --file "$SIM_ROOT/docker/mujoco/Dockerfile" \
+      --build-context "tianji_base=$BASE_ROOT" \
       --build-arg "TIANJI_MUJOCO_VERSION=$VERSION" --tag "$IMAGE" "$SIM_ROOT"
   else
     log "deployment image is absent locally; pulling $IMAGE"
@@ -286,11 +301,8 @@ run_twin() {
   twin_args=(
     --bind-ip 0.0.0.0
     --scene "$SCENE"
-    --no-curobo-service
-    # run_digital_twin.py keeps these legacy option names for CLI compatibility;
-    # they now identify the Web host and port used by SceneSynchronizer.
-    --curobo-host "$SCENE_HOST"
-    --curobo-port "$SCENE_PORT"
+    --scene-host "$SCENE_HOST"
+    --scene-port "$SCENE_PORT"
   )
   # ========================================
   # MODIFICATION END: consume canonical scene from the Web Extension
@@ -299,10 +311,14 @@ run_twin() {
   configure_gpu docker_args
 
   if [[ "$LIVE_SOURCE" == 1 ]]; then
+    require_pickplace_scene_root
     docker_args+=(
       --label tianji.mujoco-twin.source=live
       --volume "$SIM_ROOT:$SIM_ROOT:ro"
+      --volume "$PICKPLACE_SCENE_ROOT:/opt/tianji-pickplace-scene:ro"
       --workdir "$SIM_ROOT"
+      --env TIANJI_PICKPLACE_SCENE_ROOT=/opt/tianji-pickplace-scene
+      --env PYTHONPATH=/opt/tianji-pickplace-scene
     )
     log "source: live mount from $SIM_ROOT (Python edits need no rebuild)"
   else

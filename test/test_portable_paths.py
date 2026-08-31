@@ -49,7 +49,6 @@ def test_sim_console_default_web_wait_covers_curobo_startup_budget():
 
 def test_runtime_files_have_no_legacy_home_directory_dependencies():
     runtime_files = [
-        SIMULATION_ROOT / "marvin" / "curobo_service.py",
         SIMULATION_ROOT / "marvin" / "twin" / "mujoco_bridge.py",
         SIMULATION_ROOT / "scripts" / "run_digital_twin.py",
         SIMULATION_ROOT / "scripts" / "sim_console_conda.sh",
@@ -108,8 +107,8 @@ def test_mujoco_twin_connects_to_web_owned_scene_service():
 
     assert 'SCENE_HOST="${TIANJI_SIM_CONSOLE_IP:-172.30.0.2}"' in source
     assert 'SCENE_PORT="${TIANJI_SCENE_PORT:-8000}"' in source
-    assert '--curobo-host "$SCENE_HOST"' in source
-    assert '--curobo-port "$SCENE_PORT"' in source
+    assert '--scene-host "$SCENE_HOST"' in source
+    assert '--scene-port "$SCENE_PORT"' in source
 
 
 # ========================================
@@ -128,6 +127,7 @@ def test_curobo_console_supports_extension_image_and_legacy_v2_source():
     assert "$CUROBO_ROOT/curobo:$CUROBO_PYTHON_ROOT/curobo:ro" in source
     assert "PYTHONPATH=$CUROBO_PYTHON_ROOT:$BASE_ROOT" in source
     assert "from curobo.types import ToolPoseCriteria" in source
+    assert "JODELL_CUROBO_AUTOSTART=1" in source
 
 
 # ========================================

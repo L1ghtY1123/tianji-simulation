@@ -32,12 +32,13 @@ class ExtensionConsoleContractTests(unittest.TestCase):
         )
         self.assertNotIn('SDK_curobo', synchronizer)
 
-    def test_mujoco_fallback_scene_has_no_extension_private_imports(self):
+    def test_mujoco_scene_imports_the_public_scene_runtime_boundary(self):
         source = (ROOT / "marvin" / "scenes.py").read_text(encoding="utf-8")
         self.assertNotIn('SDK_curobo', source)
         self.assertNotIn('extensions/models', source)
-        self.assertIn('def default_scene_configuration', source)
-        self.assertIn('def validate_scene_configuration', source)
+        self.assertIn('from scene_runtime import', source)
+        self.assertIn('default_scene_configuration,', source)
+        self.assertIn('validate_scene_configuration,', source)
 
 
 if __name__ == "__main__":

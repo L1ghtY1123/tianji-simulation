@@ -33,4 +33,23 @@ def resolve_tianji_base_root(
         else Path(simulation_root).resolve().parent / "tianji_base"
     )
     return candidate.expanduser().resolve()
+
+
+def resolve_pickplace_scene_root(
+    *,
+    environ: Mapping[str, str] | None = None,
+    simulation_root: Path = SIMULATION_ROOT,
+) -> Path:
+    """Return the Extension-owned pick-place scene package root."""
+
+    environment = os.environ if environ is None else environ
+    configured = environment.get("TIANJI_PICKPLACE_SCENE_ROOT")
+    if configured:
+        return Path(configured).expanduser().resolve()
+
+    base_root = resolve_tianji_base_root(
+        environ=environment,
+        simulation_root=simulation_root,
+    )
+    return base_root / "extensions" / "models" / "pickplace-scene"
 # ==================== SDK_CUROBO 修改结束 ====================

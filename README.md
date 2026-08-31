@@ -21,8 +21,15 @@ Docker 仿真控制台与 LeRobot 数据采集。
 cd "/srv/robotics/shared/tianji/Workspace/$(id -un)_workspace/tianji-simulation"
 source scripts/sim_user_profile.sh          # 每个终端都要
 scripts/run_mujoco_docker.sh --gui --detach # MuJoCo 后端
-scripts/sim_console_docker.sh --backend mujoco
+scripts/sim_console_docker.sh --backend mujoco --with-curobo
 "$TIANJI_BASE_ROOT/scripts/open_web_gpu.sh" "http://$TIANJI_SIM_CONSOLE_IP:8000"
 ```
+
+`sim_user_profile.sh` 默认把相邻的 `tianji_base` 设置为
+`TIANJI_BASE_ROOT`。MuJoCo 从其中的
+`extensions/models/pickplace-scene/scene_runtime` 读取唯一场景定义；需要选择其他
+checkout 时可设置 `TIANJI_BASE_ROOT`，只替换场景 Extension 时可设置
+`TIANJI_PICKPLACE_SCENE_ROOT`。构建 MuJoCo 镜像时，启动脚本通过 Docker named
+build context 把该 CPU-only 场景包烘焙进镜像；live source 模式会用只读挂载覆盖。
 
 Isaac 后端、真机、数据采集与发布流程见 Wiki。

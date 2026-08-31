@@ -11,7 +11,7 @@ would to the real robot at 192.168.1.190.
     # Isaac Sim backend (Robotiq-gripper USD; needs the Isaac python):
     $ISAACSIM_PYTHON_EXE scripts/run_digital_twin.py [--gui]
 
-    # MuJoCo backend (activate the Conda environment containing cuRobo/MuJoCo):
+    # MuJoCo backend (activate an environment containing MuJoCo):
     conda activate curobo-mujoco
     python scripts/run_digital_twin.py --backend mujoco [--gui]
 
@@ -25,35 +25,14 @@ or add the real robot IP to a dummy interface to run scripts 100%% untouched:
 # ==================== SDK_CUROBO 修改结束 ====================
 
 import argparse
-# ========================================
-# MODIFICATION START: probe canonical scene/planner HTTP service
-# ========================================
-import json
-# ========================================
-# MODIFICATION END: probe canonical scene/planner HTTP service
-# ========================================
 import logging
 import os
 import socket
-# ==================== SDK_CUROBO 修改开始：管理规划服务子进程 ====================
-import subprocess
-# ==================== SDK_CUROBO 修改结束 ====================
 import sys
 import threading
-# ========================================
-# MODIFICATION START: use bounded planner health requests
-# ========================================
-from urllib.error import HTTPError, URLError
-from urllib.request import Request, urlopen
-# ========================================
-# MODIFICATION END: use bounded planner health requests
-# ========================================
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, REPO_ROOT)
-# ==================== SDK_CUROBO 修改开始：启动器默认定位同级 tianji_base ====================
-from marvin.project_paths import resolve_tianji_base_root
-# ==================== SDK_CUROBO 修改结束 ====================
 
 parser = argparse.ArgumentParser()
 parser.add_argument("--backend", choices=["isaacsim", "isaac", "mujoco"], default="isaacsim",
@@ -112,20 +91,17 @@ parser.add_argument("--camera-fps", type=float, default=15.0,
                     help="[isaacsim] published RGB frame-set rate (default: 15)")
 parser.add_argument("--camera-jpeg-quality", type=int, default=90,
                     help="[isaacsim] RGB JPEG quality, 30..100 (default: 90)")
-# ==================== SDK_CUROBO 修改开始：数字孪生管理宿主机 cuRobo 规划服务 ====================
 parser.add_argument(
-    "--no-curobo-service",
-    action="store_true",
-    help="do not start the host cuRobo planner service",
+    "--scene-host",
+    default="127.0.0.1",
+    help="[mujoco] Web-owned scene service host (default: 127.0.0.1)",
 )
-parser.add_argument("--curobo-host", default="0.0.0.0")
-parser.add_argument("--curobo-port", type=int, default=8010)
 parser.add_argument(
-    "--tianji-base",
-    default=str(resolve_tianji_base_root()),
-    help="latest tianji_base containing marvin_web.py and SDK_curobo",
+    "--scene-port",
+    type=int,
+    default=8000,
+    help="[mujoco] Web-owned scene service port (default: 8000)",
 )
-# ==================== SDK_CUROBO 修改结束 ====================
 args = parser.parse_args()
 
 logging.basicConfig(level=logging.INFO, format="[%(asctime)s] %(name)s: %(message)s",
@@ -149,110 +125,6 @@ def banner(backend):
     log.info("DIGITAL TWIN READY (%s) — connect the unmodified SDK to %s", backend, host_ip())
     log.info("  e.g.  robot = Marvin_Robot(); robot.connect('%s')", host_ip())
     log.info("=" * 62)
-
-
-# ==================== SDK_CUROBO 修改开始：规划服务与 MuJoCo 孪生共用启动/退出生命周期 ====================
-# ========================================
-# MODIFICATION START: reuse only healthy matching planner services
-# ========================================
-def _planner_service_health(base_url):
-    request = Request(
-        str(base_url).rstrip("/") + "/health",
-        method="GET",
-    )
-    try:
-        with urlopen(request, timeout=0.2) as response:
-            payload = json.loads(response.read().decode("utf-8"))
-    except (
-        HTTPError,
-        URLError,
-        TimeoutError,
-        OSError,
-        UnicodeDecodeError,
-        json.JSONDecodeError,
-    ):
-        return False
-    return (
-        isinstance(payload, dict)
-        and payload.get("ok") is True
-        and payload.get("ready") is True
-        and payload.get("scene") == args.scene
-    )
-
-
-def start_curobo_service(
-    *,
-    health_probe=None,
-    process_factory=None,
-):
-    if args.no_curobo_service:
-        log.info("cuRobo planner service disabled; MOVLA remains available")
-        return None
-    client_host = (
-        "127.0.0.1"
-        if args.curobo_host in {"0.0.0.0", "::", ""}
-        else args.curobo_host
-    )
-    base_url = f"http://{client_host}:{args.curobo_port}"
-    probe = (
-        _planner_service_health
-        if health_probe is None
-        else health_probe
-    )
-    try:
-        if probe(base_url):
-            log.info(
-                "reusing healthy cuRobo planner service at %s",
-                base_url,
-            )
-            return None
-    except Exception:
-        log.exception(
-            "cuRobo planner health probe failed; trying owned child"
-        )
-
-    command = [
-        sys.executable,
-        os.path.join(REPO_ROOT, "scripts", "run_curobo_planner_service.py"),
-        "--host",
-        args.curobo_host,
-        "--port",
-        str(args.curobo_port),
-        "--scene",
-        args.scene,
-        "--tianji-base",
-        args.tianji_base,
-    ]
-    factory = subprocess.Popen if process_factory is None else process_factory
-    try:
-        process = factory(command, cwd=REPO_ROOT)
-    except OSError:
-        log.exception(
-            "could not start cuRobo planner service; MOVLA twin will continue"
-        )
-        return None
-    log.info(
-        "cuRobo planner service starting on %s:%d (pid=%d)",
-        args.curobo_host,
-        args.curobo_port,
-        process.pid,
-    )
-    return process
-
-
-def stop_curobo_service(process):
-    if process is None or process.poll() is not None:
-        return
-    process.terminate()
-    try:
-        process.wait(timeout=5.0)
-    except subprocess.TimeoutExpired:
-        process.kill()
-        process.wait(timeout=2.0)
-# ========================================
-# MODIFICATION END: reuse only healthy matching planner services
-# ========================================
-# ==================== SDK_CUROBO 修改结束 ====================
 
 
 # ========================================
@@ -281,11 +153,8 @@ def main_mujoco():
         log.warning("--env-usd is isaacsim-only, ignored for the mujoco backend")
     if not args.no_camera_server:
         log.warning("Isaac camera server is unavailable with the mujoco backend")
-    # ==================== SDK_CUROBO 修改开始：先启动规划服务，物理控制协议保持不变 ====================
-    curobo_process = start_curobo_service()
     controller = None
     scene_synchronizer = None
-    # ==================== SDK_CUROBO 修改结束 ====================
     try:
         # ========================================
         # MODIFICATION START: pass the explicit MuJoCo low-level control rate
@@ -300,15 +169,8 @@ def main_mujoco():
         # ========================================
         adapter = PhysicsMailbox()
         if runtime.scene_editor is not None:
-            client_host = (
-                "127.0.0.1"
-                if args.curobo_host in {"0.0.0.0", "::", ""}
-                else args.curobo_host
-            )
             scene_synchronizer = SceneSynchronizer(
-                base_url=(
-                    f"http://{client_host}:{args.curobo_port}"
-                )
+                base_url=f"http://{args.scene_host}:{args.scene_port}"
             ).start()
         controller = VirtualMarvinController(adapter, bind_ip=args.bind_ip,
                                              state_hz=args.state_hz,
@@ -335,9 +197,6 @@ def main_mujoco():
             controller.stop()
         if scene_synchronizer is not None:
             scene_synchronizer.stop()
-        # ==================== SDK_CUROBO 修改开始：关闭孪生时回收规划服务子进程 ====================
-        stop_curobo_service(curobo_process)
-        # ==================== SDK_CUROBO 修改结束 ====================
 
 
 # ========================================
