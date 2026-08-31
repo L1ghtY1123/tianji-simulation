@@ -60,7 +60,7 @@ class SceneRuntimeBoundaryTests(unittest.TestCase):
                 simulation_root=simulation_root,
             )
             legacy_root = temporary_root / "legacy-base"
-            legacy = project_paths.resolve_tianji_base_root(
+            legacy_ignored = project_paths.resolve_tianji_base_root(
                 environ={"TIANJI_SDK_ROOT": str(legacy_root)},
                 simulation_root=simulation_root,
             )
@@ -74,7 +74,7 @@ class SceneRuntimeBoundaryTests(unittest.TestCase):
 
         self.assertEqual(sibling, sibling_root.resolve())
         self.assertEqual(explicit, explicit_root.resolve())
-        self.assertEqual(legacy, legacy_root.resolve())
+        self.assertEqual(legacy_ignored, sibling_root.resolve())
         self.assertEqual(preferred, explicit_root.resolve())
 
     def test_mujoco_scene_uses_authoritative_scene_runtime_functions(self):

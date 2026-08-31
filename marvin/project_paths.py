@@ -18,15 +18,12 @@ def resolve_tianji_base_root(
 ) -> Path:
     """Return the active ``tianji_base`` checkout as an absolute path.
 
-    ``TIANJI_BASE_ROOT`` is the preferred override. ``TIANJI_SDK_ROOT`` stays
-    compatible with the older simulation utilities. Without either variable,
-    both repositories are expected to be siblings under the same directory.
+    ``TIANJI_BASE_ROOT`` is the only override. Without it, both repositories
+    are expected to be siblings under the same directory.
     """
 
     environment = os.environ if environ is None else environ
-    configured = environment.get("TIANJI_BASE_ROOT") or environment.get(
-        "TIANJI_SDK_ROOT"
-    )
+    configured = environment.get("TIANJI_BASE_ROOT")
     candidate = (
         Path(configured)
         if configured
