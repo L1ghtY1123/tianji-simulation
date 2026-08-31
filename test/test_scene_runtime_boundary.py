@@ -20,21 +20,29 @@ from marvin import project_paths, scenes  # noqa: E402
 
 
 class SceneRuntimeBoundaryTests(unittest.TestCase):
-    def test_pickplace_scene_root_prefers_explicit_owner_path(self):
+    def test_pickplace_scene_root_follows_the_selected_base_checkout(self):
         resolver = getattr(project_paths, "resolve_pickplace_scene_root", None)
         self.assertTrue(callable(resolver))
 
         with tempfile.TemporaryDirectory() as directory:
             temporary_root = Path(directory)
-            owner_root = temporary_root / "pickplace-scene"
+            selected_base = temporary_root / "selected-base"
+            disconnected_scene = temporary_root / "disconnected-scene"
             resolved = resolver(
                 environ={
-                    "TIANJI_PICKPLACE_SCENE_ROOT": str(owner_root),
+                    "TIANJI_BASE_ROOT": str(selected_base),
+                    "TIANJI_PICKPLACE_SCENE_ROOT": str(disconnected_scene),
                 },
                 simulation_root=temporary_root / "tianji-simulation",
             )
 
-        self.assertEqual(resolved, owner_root.resolve())
+        self.assertEqual(
+            resolved,
+            selected_base.resolve()
+            / "extensions"
+            / "models"
+            / "pickplace-scene",
+        )
 
     def test_tianji_base_root_uses_sibling_and_explicit_override(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -94,11 +102,12 @@ class SceneRuntimeBoundaryTests(unittest.TestCase):
             launcher,
         )
         self.assertIn(
-            '"$PICKPLACE_SCENE_ROOT:/opt/tianji-pickplace-scene:ro"',
+            '"$PICKPLACE_SCENE_ROOT:'
+            '/opt/tianji-base/extensions/models/pickplace-scene:ro"',
             launcher,
         )
         self.assertIn(
-            "TIANJI_PICKPLACE_SCENE_ROOT=/opt/tianji-pickplace-scene",
+            "TIANJI_BASE_ROOT=/opt/tianji-base",
             launcher,
         )
         self.assertIn(
@@ -106,7 +115,12 @@ class SceneRuntimeBoundaryTests(unittest.TestCase):
             "extensions/models/pickplace-scene/scene_runtime",
             dockerfile,
         )
-        self.assertIn("PYTHONPATH=/opt/tianji-pickplace-scene", dockerfile)
+        self.assertIn(
+            "PYTHONPATH=/opt/tianji-base/extensions/models/pickplace-scene",
+            dockerfile,
+        )
+        self.assertNotIn("TIANJI_PICKPLACE_SCENE_ROOT", launcher)
+        self.assertNotIn("TIANJI_PICKPLACE_SCENE_ROOT", dockerfile)
 
     def test_digital_twin_exposes_only_scene_service_endpoint(self):
         completed = subprocess.run(

@@ -33,12 +33,12 @@ WORKDIR /opt/tianji-simulation
 COPY marvin ./marvin
 COPY scripts/run_digital_twin.py ./scripts/run_digital_twin.py
 COPY assets/marvin_urdf ./assets/marvin_urdf
-COPY --from=tianji_base extensions/models/pickplace-scene/scene_runtime /opt/tianji-pickplace-scene/scene_runtime
+COPY --from=tianji_base extensions/models/pickplace-scene/scene_runtime /opt/tianji-base/extensions/models/pickplace-scene/scene_runtime
 
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
-    PYTHONPATH=/opt/tianji-pickplace-scene \
-    TIANJI_PICKPLACE_SCENE_ROOT=/opt/tianji-pickplace-scene
+    PYTHONPATH=/opt/tianji-base/extensions/models/pickplace-scene \
+    TIANJI_BASE_ROOT=/opt/tianji-base
 
 # Controller commands arrive on 4729/udp.  State packets are sent back to the
 # SDK client's 4730/udp; no host port publishing is used by the launcher,

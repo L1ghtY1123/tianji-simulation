@@ -40,15 +40,10 @@ def resolve_pickplace_scene_root(
     environ: Mapping[str, str] | None = None,
     simulation_root: Path = SIMULATION_ROOT,
 ) -> Path:
-    """Return the Extension-owned pick-place scene package root."""
-
-    environment = os.environ if environ is None else environ
-    configured = environment.get("TIANJI_PICKPLACE_SCENE_ROOT")
-    if configured:
-        return Path(configured).expanduser().resolve()
+    """Return the pick-place scene owned by the selected base checkout."""
 
     base_root = resolve_tianji_base_root(
-        environ=environment,
+        environ=environ,
         simulation_root=simulation_root,
     )
     return base_root / "extensions" / "models" / "pickplace-scene"

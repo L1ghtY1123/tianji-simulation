@@ -7,7 +7,7 @@ set -Eeuo pipefail
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
 SIM_ROOT="$(cd -- "$SCRIPT_DIR/.." && pwd -P)"
 BASE_ROOT="${TIANJI_BASE_ROOT:-$SIM_ROOT/../tianji_base}"
-PICKPLACE_SCENE_ROOT="${TIANJI_PICKPLACE_SCENE_ROOT:-$BASE_ROOT/extensions/models/pickplace-scene}"
+PICKPLACE_SCENE_ROOT="$BASE_ROOT/extensions/models/pickplace-scene"
 readonly SCRIPT_DIR SIM_ROOT BASE_ROOT PICKPLACE_SCENE_ROOT
 readonly NET="${TIANJI_SIM_DOCKER_NETWORK:-marvin-sim-net}"
 readonly SUBNET="${TIANJI_SIM_SUBNET:-172.30.0.0/24}"
@@ -90,9 +90,8 @@ image instead.
 Deployment override:
   TIANJI_MUJOCO_IMAGE=registry.example/tianji/mujoco-twin:TAG $(basename "$0")
 
-Scene owner overrides:
+Base checkout override:
   TIANJI_BASE_ROOT=/path/to/tianji_base
-  TIANJI_PICKPLACE_SCENE_ROOT=/path/to/pickplace-scene
 EOF
 }
 
@@ -315,10 +314,10 @@ run_twin() {
     docker_args+=(
       --label tianji.mujoco-twin.source=live
       --volume "$SIM_ROOT:$SIM_ROOT:ro"
-      --volume "$PICKPLACE_SCENE_ROOT:/opt/tianji-pickplace-scene:ro"
+      --volume "$PICKPLACE_SCENE_ROOT:/opt/tianji-base/extensions/models/pickplace-scene:ro"
       --workdir "$SIM_ROOT"
-      --env TIANJI_PICKPLACE_SCENE_ROOT=/opt/tianji-pickplace-scene
-      --env PYTHONPATH=/opt/tianji-pickplace-scene
+      --env TIANJI_BASE_ROOT=/opt/tianji-base
+      --env PYTHONPATH=/opt/tianji-base/extensions/models/pickplace-scene
     )
     log "source: live mount from $SIM_ROOT (Python edits need no rebuild)"
   else
