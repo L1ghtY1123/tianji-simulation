@@ -33,3 +33,5 @@ MuJoCo 与 Web 加载不同版本。构建 MuJoCo 镜像时，启动脚本通过
 context 把该 CPU-only 场景包烘焙进镜像；live source 模式会用只读挂载覆盖。
 
 Isaac 后端、真机、数据采集与发布流程见 Wiki。
+
+虚拟控制器轨迹参考与离线回归见 [轨迹跟随说明](docs/TRAJECTORY_REFERENCE.md)。
