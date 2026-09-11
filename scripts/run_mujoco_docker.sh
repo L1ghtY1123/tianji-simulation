@@ -349,7 +349,11 @@ run_twin() {
 
   log "starting isolated MuJoCo twin at $TWIN_IP:4729/udp (scene=$SCENE, gui=$GUI)"
   if ((DETACH == 1)); then
-    docker run --detach --init --rm "${docker_args[@]}" "$IMAGE" "${twin_args[@]}" >/dev/null
+    # Keep exit state and bounded logs if the GUI/backend exits unexpectedly.
+    # Explicit --stop still removes the owned container.
+    docker run --detach --init --log-driver json-file \
+      --log-opt max-size=10m --log-opt max-file=2 \
+      "${docker_args[@]}" "$IMAGE" "${twin_args[@]}" >/dev/null
     log "twin running; connect the isolated console to $TWIN_IP"
     log "stop with: $SCRIPT_DIR/$(basename "$0") --stop"
     return 0

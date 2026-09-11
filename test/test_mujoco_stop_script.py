@@ -23,7 +23,7 @@ def shell_path(path):
 
 @unittest.skipUnless(BASH, "requires bash")
 class MujocoStopTests(unittest.TestCase):
-    def run_stop(self, scenario):
+    def run_stop(self, scenario, arguments="--stop"):
         with tempfile.TemporaryDirectory() as directory:
             fixture = Path(directory)
             bin_dir = fixture / "bin"
@@ -33,6 +33,7 @@ class MujocoStopTests(unittest.TestCase):
 set -eu
 printf '%s\\n' "$*" >> "$ACTION_LOG"
 if [[ "$1" == container ]]; then
+  [[ "$SCENARIO" == launch ]] && exit 1
   if [[ "$*" == *owner-uid* ]]; then
     if [[ "$SCENARIO" == wrong-owner ]]; then echo 'true other'; else echo "true $(id -u)"; fi
   elif [[ "$*" == *State.Running* ]]; then
@@ -40,6 +41,16 @@ if [[ "$1" == container ]]; then
   elif [[ -f "$TEST_STATE/removed" ]]; then
     exit 1
   fi
+elif [[ "$1" == image ]]; then
+  exit 0
+elif [[ "$1" == network ]]; then
+  case "$*" in
+    *Driver*) echo bridge ;;
+    *Internal*) echo true ;;
+    *IPAM*) echo '172.30.0.0/24 172.30.0.1' ;;
+  esac
+elif [[ "$1" == run ]]; then
+  exit 0
 elif [[ "$1" == stop ]]; then
   touch "$TEST_STATE/stopped"
 elif [[ "$1" == rm ]]; then
@@ -62,13 +73,21 @@ exit 0
 ''', encoding="utf-8")
             sleep.chmod(0o755)
             log = fixture / "actions"
-            command = f'export PATH="{shell_path(bin_dir)}:$PATH"; exec bash "{shell_path(ROOT / "scripts/run_mujoco_docker.sh")}" --stop'
+            command = f'export PATH="{shell_path(bin_dir)}:$PATH"; exec bash "{shell_path(ROOT / "scripts/run_mujoco_docker.sh")}" {arguments}'
             result = subprocess.run([BASH, "-c", command], env={
                 **os.environ, "SCENARIO": scenario, "ACTION_LOG": shell_path(log),
                 "TEST_STATE": shell_path(fixture), "TIANJI_MUJOCO_GPU": "none",
-                "TIANJI_MUJOCO_CONTAINER": "test-twin", "TIANJI_MUJOCO_STOP_SECONDS": "5",
+                "TIANJI_MUJOCO_CONTAINER": "test-twin", "TIANJI_MUJOCO_STOP_SECONDS": "5", "TIANJI_MUJOCO_LIVE_SOURCE": "0",
             }, capture_output=True, text=True, encoding="utf-8", timeout=20)
             return result, log.read_text(encoding="utf-8")
+
+    def test_detached_exit_keeps_state_and_bounded_logs_for_diagnosis(self):
+        result, actions = self.run_stop("launch", "--headless --gpu none --detach")
+        self.assertEqual(0, result.returncode, result.stderr)
+        run = next(line for line in actions.splitlines() if line.startswith("run "))
+        self.assertNotIn("--rm", run)
+        self.assertIn("--log-opt max-size=10m", run)
+        self.assertIn("--log-opt max-file=2", run)
 
     def test_waits_for_daemon_auto_remove_to_finish(self):
         result, actions = self.run_stop("delayed")
