@@ -243,6 +243,7 @@ ensure_image() {
 }
 
 stop_managed() {
+  local remove_error attempt
   require_managed_container
   if ! container_exists; then
     log "$CONTAINER is not present"
@@ -258,10 +259,18 @@ stop_managed() {
     if container_running; then
       die "$CONTAINER is still running; refusing to force-kill it"
     fi
-    # Detached twins use `docker run --rm`, so the daemon may auto-remove the
-    # container between the inspect above and this explicit cleanup.
-    if ! docker rm "$CONTAINER" >/dev/null 2>&1 && container_exists; then
-      die "failed to remove stopped container $CONTAINER"
+    # --rm cleanup is asynchronous: inspect can still see a container whose
+    # removal is already in progress. Wait for absence, without force removal.
+    if ! remove_error="$(docker rm "$CONTAINER" 2>&1)"; then
+      for ((attempt=0; attempt<40; attempt++)); do
+        if ! container_exists; then
+          return 0
+        fi
+        sleep 0.25
+      done
+      if container_exists; then
+        die "failed to remove stopped container $CONTAINER: $remove_error"
+      fi
     fi
   fi
 }
