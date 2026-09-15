@@ -34,6 +34,16 @@ context 把该 CPU-only 场景包烘焙进镜像；live source 模式会用只�
 
 Isaac 后端、真机、数据采集与发布流程见 Wiki。
 
+MuJoCo 机器人默认读取所选 `TIANJI_BASE_ROOT` 下的
+`extensions/models/marvin-model/resources/Marvin_M6_RAG100P_description/Marvin_M6_RAG100P_relpath.urdf`，
+与 Web 使用同一带头部、双腕相机网格的模型。保留 URDF 的视觉网格与 mimic
+关系，相机外观不额外生成球形代理或碰撞体。Docker live 模式只读挂载该公开资源目录；
+夹爪开合比例按 URDF 驱动关节上下限映射，完全闭合为 0.8 rad，与 Web 模型一致。
+构建镜像时从同一 base checkout 烘焙模型。启动后修改模型需重启 twin。
+独立运行且 base 模型不存在时使用 `assets/marvin_urdf/marvin_with_grippers.urdf`；
+运行 `python scripts/sync_urdf_snapshot.py` 更新该便携快照。`--urdf` 可显式选择模型。
+Isaac 入口仍使用独立的旧 Robotiq USD，尚未迁移到此 RAG100P URDF。
+
 虚拟控制器轨迹参考与离线回归见 [轨迹跟随说明](docs/TRAJECTORY_REFERENCE.md)。
 
 `run_mujoco_docker.sh --stop` 先正常停止当前用户拥有的容器。若 Docker 正在执行

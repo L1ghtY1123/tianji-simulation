@@ -9,6 +9,10 @@ from typing import Mapping
 
 
 SIMULATION_ROOT = Path(__file__).resolve().parents[1]
+MARVIN_MODEL_RESOURCE = (
+    Path("extensions/models/marvin-model/resources")
+    / "Marvin_M6_RAG100P_description/Marvin_M6_RAG100P_relpath.urdf"
+)
 
 
 def resolve_tianji_base_root(

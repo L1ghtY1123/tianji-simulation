@@ -367,8 +367,9 @@ def test_scene_recompile_preserves_imported_urdf_body_tree():
                 startup_pose_deg[arm_index, joint_index]
             )
     mujoco.mj_forward(model, data)
+    # Camera-bearing RAG100P export includes the 7.5 mm gripper mount offset.
     source_gripper_position = np.array(
-        [0.42865588701648727, -0.19444011079972845, 0.9079490480935046]
+        [0.4337784207248435, -0.1944683596719975, 0.9024712647387895]
     )
     gripper_body_name = "gripR_Link1_R"
     gripper_body_id = model.body(gripper_body_name).id

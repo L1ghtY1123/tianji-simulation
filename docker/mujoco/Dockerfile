@@ -33,6 +33,7 @@ WORKDIR /opt/tianji-simulation
 COPY marvin ./marvin
 COPY scripts/run_digital_twin.py ./scripts/run_digital_twin.py
 COPY assets/marvin_urdf ./assets/marvin_urdf
+COPY --from=tianji_base extensions/models/marvin-model/resources/Marvin_M6_RAG100P_description /opt/tianji-base/extensions/models/marvin-model/resources/Marvin_M6_RAG100P_description
 COPY --from=tianji_base extensions/models/pickplace-scene/scene_runtime /opt/tianji-base/extensions/models/pickplace-scene/scene_runtime
 
 ENV PYTHONUNBUFFERED=1 \

@@ -1,17 +1,17 @@
 """MuJoCo backend for the digital twin (alternative to Isaac Sim).
 
-Builds an MjModel straight from the real control stack's combined URDF
-(tianji_base/grippers/marvin_with_grippers.urdf) — so unlike the Isaac USD,
-the sim grippers are the actual JODELL RAG100-050 linkages. The URDF needs
-three fixups MuJoCo's parser doesn't do:
+Builds an MjModel from the public Marvin camera-bearing URDF resource in the
+selected tianji_base checkout. The standalone snapshot is a portable copy.
+The URDF needs several importer settings and adaptations:
 
-  * package:// mesh paths (one package name contains spaces) -> absolute paths
+  * relative or package:// mesh paths -> absolute paths
+  * preserve visual-only camera meshes without adding contact geometry
   * <mimic> joints (ignored by MuJoCo) -> equality joint couplings
-    follower = offset + multiplier * driver  (all 14 RAG followers are linear)
+    follower = offset + multiplier * driver (all RAG followers are linear)
   * no actuators/damping in a SolidWorks export -> position servos + joint
     damping/armature added programmatically via MjSpec
 
-Self-collision is disabled (contype=1/conaffinity=0 on every robot geom:
+Self-collision is disabled (contype=1/conaffinity=0 on robot collision geoms:
 robot-robot pairs never collide, robot vs default-flagged objects still do),
 matching the PhysX articulation behavior of the Isaac backend — at the zero
 pose the convexified link hulls interpenetrate and would pin the joints.
@@ -40,7 +40,7 @@ from typing import Any
 import numpy as np
 
 # ==================== SDK_CUROBO 修改开始：实时 URDF 默认定位同级 tianji_base ====================
-from ..project_paths import resolve_tianji_base_root
+from ..project_paths import MARVIN_MODEL_RESOURCE, resolve_tianji_base_root
 # ========================================
 # MODIFICATION START: use explicit standard joint torque PD
 # ========================================
@@ -52,20 +52,19 @@ from .pd_control import joint_pd_torque
 
 log = logging.getLogger("marvin.twin")
 
-# Default model = the git-tracked snapshot in this repo (refresh deliberately
-# with scripts/sync_urdf_snapshot.py); fall back to the live tianji_base copy
-# only if the snapshot is missing. --urdf overrides either.
+# Use the same public model resource as Web in the selected base checkout.
+# The portable snapshot supports standalone use without a base checkout.
 _REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 SNAPSHOT_URDF = os.path.join(_REPO_ROOT, "assets", "marvin_urdf", "marvin_with_grippers.urdf")
 # ==================== SDK_CUROBO 修改开始：移除旧 /home/jason 运行时依赖 ====================
 LIVE_URDF = str(
-    resolve_tianji_base_root() / "grippers" / "marvin_with_grippers.urdf"
+    resolve_tianji_base_root() / MARVIN_MODEL_RESOURCE
 )
 # ==================== SDK_CUROBO 修改结束 ====================
-DEFAULT_URDF = SNAPSHOT_URDF if os.path.exists(SNAPSHOT_URDF) else LIVE_URDF
+DEFAULT_URDF = LIVE_URDF if os.path.exists(LIVE_URDF) else SNAPSHOT_URDF
 ARM_JOINTS = [[f"Joint{i}_L" for i in range(1, 8)], [f"Joint{i}_R" for i in range(1, 8)]]
 GRIP_DRIVERS = ["gripL_finger_joint", "gripR_finger_joint"]
-GRIPPER_CLOSED_RAD = 0.767   # RAG100-050 pads touching (same as viewer3d.py)
+GRIPPER_CLOSED_RAD = 0.8   # Canonical RAG100P close angle, used by the demo.
 
 # ========================================
 # MODIFICATION START: explicit arm PD gains and URDF torque limits
@@ -509,6 +508,19 @@ def build_marvin_runtime(
         fn = mesh.get("filename")
         if fn and fn.startswith("package://"):
             mesh.set("filename", _resolve_mesh(fn, urdf_dir))
+        elif fn:
+            mesh.set("filename", os.path.abspath(os.path.join(urdf_dir, fn)))
+
+    # URDF defaults discard visual-only geometry. Keep the authored camera
+    # meshes and their materials, while retaining collision-only contact geoms.
+    mujoco_settings = root.find("mujoco")
+    if mujoco_settings is None:
+        mujoco_settings = ET.SubElement(root, "mujoco")
+    compiler = mujoco_settings.find("compiler")
+    if compiler is None:
+        compiler = ET.SubElement(mujoco_settings, "compiler")
+    compiler.set("discardvisual", "false")
+    compiler.set("strippath", "false")
 
     mimics = []   # (follower, driver, multiplier, offset)
     for joint in root.iter("joint"):
@@ -578,9 +590,13 @@ def build_marvin_runtime(
         equality.data[0] = offset
         equality.data[1] = multiplier
 
-    if not self_collision:
-        for geom in spec.geoms:
-            geom.contype, geom.conaffinity = 1, 0
+    for geom in spec.geoms:
+        if geom.contype or geom.conaffinity:
+            # Default viewers hide group 3, leaving the authored visual meshes
+            # visible instead of drawing convex collision hulls over them.
+            geom.group = 3
+            if not self_collision:
+                geom.contype, geom.conaffinity = 1, 0
 
     robot_geom_count = sum(1 for _ in spec.geoms)
     scene_spec = None
@@ -848,7 +864,8 @@ def run_twin_sim_mujoco(
                     torque_limit=torque_limits,
                 )
                 if grips[i] != last_grip[i]:
-                    data.ctrl[grip_act[i]] = GRIPPER_CLOSED_RAD * (1.0 - grips[i])
+                    lower, upper = model.joint(GRIP_DRIVERS[i]).range
+                    data.ctrl[grip_act[i]] = lower + (upper - lower) * (1.0 - grips[i])
                     last_grip[i] = grips[i]
             # ========================================
             # MODIFICATION END: apply PD to startup hold or live q/qd references

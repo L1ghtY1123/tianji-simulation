@@ -41,7 +41,8 @@ parser.add_argument("--backend", choices=["isaacsim", "isaac", "mujoco"], defaul
 parser.add_argument("--gui", action="store_true")
 parser.add_argument("--usd", default=None, help="[isaacsim] robot USD path")
 parser.add_argument("--urdf", default=None, help="[mujoco] robot URDF path "
-                    "(default: tianji_base combined marvin_with_grippers.urdf)")
+                    "(default: selected tianji_base Marvin camera model; "
+                    "portable snapshot when the base model is absent)")
 # ========================================
 # MODIFICATION START: describe the single-object editable scene
 # ========================================

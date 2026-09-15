@@ -8,7 +8,8 @@ SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
 SIM_ROOT="$(cd -- "$SCRIPT_DIR/.." && pwd -P)"
 BASE_ROOT="${TIANJI_BASE_ROOT:-$SIM_ROOT/../tianji_base}"
 PICKPLACE_SCENE_ROOT="$BASE_ROOT/extensions/models/pickplace-scene"
-readonly SCRIPT_DIR SIM_ROOT BASE_ROOT PICKPLACE_SCENE_ROOT
+MARVIN_MODEL_ROOT="$BASE_ROOT/extensions/models/marvin-model/resources/Marvin_M6_RAG100P_description"
+readonly SCRIPT_DIR SIM_ROOT BASE_ROOT PICKPLACE_SCENE_ROOT MARVIN_MODEL_ROOT
 readonly NET="${TIANJI_SIM_DOCKER_NETWORK:-marvin-sim-net}"
 readonly SUBNET="${TIANJI_SIM_SUBNET:-172.30.0.0/24}"
 readonly BRIDGE_IP="${TIANJI_SIM_BRIDGE_IP:-172.30.0.1}"
@@ -219,6 +220,8 @@ ensure_network() {
 require_pickplace_scene_root() {
   [[ -f "$PICKPLACE_SCENE_ROOT/scene_runtime/__init__.py" ]] || \
     die "pick-place scene runtime not found at $PICKPLACE_SCENE_ROOT"
+  [[ -f "$MARVIN_MODEL_ROOT/Marvin_M6_RAG100P_relpath.urdf" ]] || \
+    die "Marvin camera model not found at $MARVIN_MODEL_ROOT"
 }
 
 ensure_image() {
@@ -324,6 +327,7 @@ run_twin() {
       --label tianji.mujoco-twin.source=live
       --volume "$SIM_ROOT:$SIM_ROOT:ro"
       --volume "$PICKPLACE_SCENE_ROOT:/opt/tianji-base/extensions/models/pickplace-scene:ro"
+      --volume "$MARVIN_MODEL_ROOT:/opt/tianji-base/extensions/models/marvin-model/resources/Marvin_M6_RAG100P_description:ro"
       --workdir "$SIM_ROOT"
       --env TIANJI_BASE_ROOT=/opt/tianji-base
       --env PYTHONPATH=/opt/tianji-base/extensions/models/pickplace-scene

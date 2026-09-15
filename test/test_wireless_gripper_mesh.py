@@ -5,9 +5,6 @@ import xml.etree.ElementTree as ET
 
 SIMULATION_ROOT = Path(__file__).resolve().parents[1]
 URDF_PATH = SIMULATION_ROOT / "assets" / "marvin_urdf" / "marvin_with_grippers.urdf"
-MESH_ROOT = SIMULATION_ROOT / "assets" / "marvin_urdf" / "rag100_050" / "meshes"
-SOURCE_MESH = "gripRAG_Base.STL"
-WIRELESS_MESH = "gripRAG_Base_wireless.STL"
 
 
 def _mesh_name(link, kind):
@@ -20,14 +17,15 @@ def _mesh_name(link, kind):
 class WirelessGripperMeshTests(unittest.TestCase):
     def test_mujoco_gripper_bases_use_wireless_mesh_everywhere(self):
         root = ET.parse(URDF_PATH).getroot()
-        self.assertTrue((MESH_ROOT / SOURCE_MESH).is_file())
-        self.assertTrue((MESH_ROOT / WIRELESS_MESH).is_file())
-
-        for link_name in ("gripL_Base", "gripR_Base"):
+        for side in ("L", "R"):
+            link_name = f"grip{side}_Base"
             link = root.find(f"./link[@name='{link_name}']")
             self.assertIsNotNone(link)
-            self.assertEqual(WIRELESS_MESH, _mesh_name(link, "visual"))
-            self.assertEqual(WIRELESS_MESH, _mesh_name(link, "collision"))
+            self.assertEqual(f"grip{side}_Base_no_cable.obj", _mesh_name(link, "visual"))
+            self.assertIsNone(link.find("collision/geometry/mesh"))
+            self.assertEqual("0.076 0.092 0.098", link.find("collision/geometry/box").get("size"))
+            mesh = link.find("visual/geometry/mesh")
+            self.assertTrue((URDF_PATH.parent / mesh.get("filename")).is_file())
 
 
 if __name__ == "__main__":
