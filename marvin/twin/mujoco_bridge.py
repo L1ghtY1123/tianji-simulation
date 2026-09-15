@@ -66,6 +66,13 @@ ARM_JOINTS = [[f"Joint{i}_L" for i in range(1, 8)], [f"Joint{i}_R" for i in rang
 GRIP_DRIVERS = ["gripL_finger_joint", "gripR_finger_joint"]
 GRIPPER_CLOSED_RAD = 0.8   # Canonical RAG100P close angle, used by the demo.
 
+# Match the model extension's Web display palette without importing its internals.
+ARM_DISPLAY_COLORS = {
+    "Link1": 0x4C72B0, "Link2": 0xDD8452, "Link3": 0x55A868,
+    "Link4": 0xC44E52, "Link5": 0x8172B3, "Link6": 0x937860,
+    "Link7": 0xDA8BC3,
+}
+
 # ========================================
 # MODIFICATION START: explicit arm PD gains and URDF torque limits
 # ========================================
@@ -140,6 +147,7 @@ class BuiltMujocoRuntime:
     act_ids: dict[str, int]
     robot_geom_count: int
     scene_editor: Any | None
+    mesh_directory: tempfile.TemporaryDirectory
 
 
 class MujocoSceneEditor:
@@ -507,9 +515,69 @@ def build_marvin_runtime(
     for mesh in root.iter("mesh"):
         fn = mesh.get("filename")
         if fn and fn.startswith("package://"):
-            mesh.set("filename", _resolve_mesh(fn, urdf_dir))
+            mesh.set("filename", _resolve_mesh(fn, urdf_dir).replace("\\", "/"))
         elif fn:
-            mesh.set("filename", os.path.abspath(os.path.join(urdf_dir, fn)))
+            mesh.set("filename", os.path.abspath(os.path.join(urdf_dir, fn)).replace("\\", "/"))
+
+    mesh_directory = tempfile.TemporaryDirectory(prefix="marvin_meshes_")
+    staged_meshes = {}
+    for mesh in root.iter("mesh"):
+        filename = mesh.get("filename", "")
+        if not filename.lower().endswith(".obj"):
+            continue
+        if filename not in staged_meshes:
+            # MuJoCo imports only the first OBJ shape. Merge grouping declarations
+            # so housings and fasteners survive; vertices/faces are intact.
+            # Recompile in 3.10 does not use spec.assets, so keep staged files
+            # alive with the runtime instead of only supplying in-memory assets.
+            with open(filename, "rb") as mesh_file:
+                lines = mesh_file.read().splitlines(keepends=True)
+            contents = []
+            for line in lines:
+                fields = line.split(maxsplit=1)
+                if fields and fields[0] in (b"o", b"g", b"usemtl", b"mtllib"):
+                    continue
+                contents.append(line)
+            directory = os.path.join(mesh_directory.name, str(len(staged_meshes)))
+            os.makedirs(directory)
+            staged_path = os.path.join(directory, os.path.basename(filename))
+            with open(staged_path, "wb") as mesh_file:
+                mesh_file.write(b"".join(contents))
+            staged_meshes[filename] = staged_path.replace("\\", "/")
+        mesh.set("filename", staged_meshes[filename])
+
+    collision_meshes = {}
+    for mesh in root.findall("./link/collision/geometry/mesh"):
+        filename = mesh.get("filename")
+        if filename not in collision_meshes:
+            # URDF import names assets by filename stem, even across OBJ/STL.
+            # Keep contacts on the authored collision mesh, not the visual OBJ.
+            stem, extension = os.path.splitext(os.path.basename(filename))
+            directory = os.path.join(mesh_directory.name, "collision", str(len(collision_meshes)))
+            os.makedirs(directory)
+            staged_path = os.path.join(directory, stem + "__collision" + extension)
+            with open(filename, "rb") as source, open(staged_path, "wb") as target:
+                target.write(source.read())
+            collision_meshes[filename] = staged_path.replace("\\", "/")
+        mesh.set("filename", collision_meshes[filename])
+
+    for link in root.findall("link"):
+        base = link.get("name", "").removesuffix("_L").removesuffix("_R")
+        for visual in link.findall("visual"):
+            color = ARM_DISPLAY_COLORS.get(base)
+            mesh = visual.find("geometry/mesh")
+            if mesh is not None and "WristCam" in mesh.get("filename", ""):
+                color = 0xB3E5FC if "Window" in mesh.get("filename") else 0x29B6F6
+            if color is None:
+                continue
+            material = visual.find("material")
+            if material is None:
+                material = ET.SubElement(visual, "material")
+            rgba = material.find("color")
+            if rgba is None:
+                rgba = ET.SubElement(material, "color")
+            channels = [(color >> shift & 255) / 255 for shift in (16, 8, 0)]
+            rgba.set("rgba", " ".join(str(value) for value in [*channels, 1.0]))
 
     # URDF defaults discard visual-only geometry. Keep the authored camera
     # meshes and their materials, while retaining collision-only contact geoms.
@@ -640,6 +708,7 @@ def build_marvin_runtime(
         act_ids=act_ids,
         robot_geom_count=robot_geom_count,
         scene_editor=scene_editor,
+        mesh_directory=mesh_directory,
     )
     if scene_editor is not None:
         scene_editor.bind_runtime(runtime)

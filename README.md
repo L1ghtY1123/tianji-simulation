@@ -44,6 +44,12 @@ MuJoCo 机器人默认读取所选 `TIANJI_BASE_ROOT` 下的
 运行 `python scripts/sync_urdf_snapshot.py` 更新该便携快照。`--urdf` 可显式选择模型。
 Isaac 入口仍使用独立的旧 Robotiq USD，尚未迁移到此 RAG100P URDF。
 
+MuJoCo 导入时会把 OBJ 的多个分组临时合并，避免只显示首组而漏掉夹爪外壳、
+连杆和紧固件；碰撞网格使用独立资产名，避免同名 OBJ/STL 被导入器混用。
+这些临时文件随 runtime 保留，支持场景重新编译，原始 URDF/网格不改写。
+双臂关节配色及腕相机蓝色与 Web 一致，夹爪接触仍使用 URDF 指定的碰撞体。
+离线回归：`python -m pytest test/test_mujoco_robot_visuals.py test/test_camera_robot_model.py -q`。
+
 虚拟控制器轨迹参考与离线回归见 [轨迹跟随说明](docs/TRAJECTORY_REFERENCE.md)。
 
 `run_mujoco_docker.sh --stop` 先正常停止当前用户拥有的容器。若 Docker 正在执行
