@@ -8,16 +8,17 @@
      mesh - run your own decomposition on those if your engine needs it. -->
 <robot name="Marvin_M6_RAG100P">
   <material name="ArmShellWhite"><color rgba="0.8000000119 0.8119999766 0.8199999928 1"/></material>
-  <material name="CameraBody"><color rgba="0.02600000054 0.02600000054 0.0270000007 1"/></material>
-  <material name="CameraWindow"><color rgba="0.009999999776 0.01099999994 0.01300000027 1"/></material>
+  <material name="CameraBody"><color rgba="0.035000000149 0.0379999987781 0.0419999994338 1"/></material>
+  <material name="CameraWindow"><color rgba="0.00800000037998 0.0120000001043 0.01600000076 1"/></material>
   <material name="FastenerSteel"><color rgba="0.5600000024 0.5649999976 0.5699999928 1"/></material>
   <material name="GripperGlossBlack"><color rgba="0.02999999933 0.02999999933 0.03099999949 1"/></material>
   <material name="GripperSatinBlack"><color rgba="0.03599999845 0.03599999845 0.03799999878 1"/></material>
-  <material name="MountBlack"><color rgba="0.02999999933 0.02999999933 0.03099999949 1"/></material>
+  <material name="MountBlack"><color rgba="0.0299999993294 0.0299999993294 0.0309999994934 1"/></material>
   <material name="PedestalWhite"><color rgba="0.6999999881 0.7149999738 0.7300000191 1"/></material>
   <material name="PivotPinSteel"><color rgba="0.5450000167 0.5500000119 0.5550000072 1"/></material>
   <material name="ShoulderChrome"><color rgba="0.6200000048 0.6299999952 0.6349999905 1"/></material>
   <material name="StandWhite"><color rgba="0.7900000215 0.8019999862 0.8119999766 1"/></material>
+  <material name="WristCameraBody"><color rgba="0.550000011921 0.569999992847 0.600000023842 1"/></material>
   <link name="Link_Base">
     <inertial>
       <origin xyz="0 1.330000032e-06 0.1597000062" rpy="-0.8014681427 -1.570557014 -1.551962489"/>
@@ -46,17 +47,17 @@
       <material name="StandWhite"/>
     </visual>
     <visual>
-      <origin xyz="0.119 -0.034 0.105" rpy="1.570796327 -0 3.141592654"/>
+      <origin xyz="0.06 0 0.27" rpy="-0 1.57079632679 0"/>
       <geometry><mesh filename="./meshes/visual/Link_Stand__HeadCamMount.obj"/></geometry>
       <material name="MountBlack"/>
     </visual>
     <visual>
-      <origin xyz="0.116589018 -0.00482722394 0.0889498139" rpy="-1.039714687 -0.00230321148 -1.561389959"/>
+      <origin xyz="0.126714724935 1.09984499938e-06 0.218300651602" rpy="-2.53072741657 -2.98611191329e-10 -1.57079632689"/>
       <geometry><mesh filename="./meshes/visual/Link_Stand__HeadCam_Housing.obj"/></geometry>
       <material name="CameraBody"/>
     </visual>
     <visual>
-      <origin xyz="0.116589018 -0.00482722394 0.0889498139" rpy="-1.039714687 -0.00230321148 -1.561389959"/>
+      <origin xyz="0.126714724935 1.09984499938e-06 0.218300651602" rpy="-2.53072741657 -2.98611191329e-10 -1.57079632689"/>
       <geometry><mesh filename="./meshes/visual/Link_Stand__HeadCam_Window.obj"/></geometry>
       <material name="CameraWindow"/>
     </visual>
@@ -73,12 +74,12 @@
     </inertial>
     <visual>
       <origin xyz="0 0 6.938893904e-18" rpy="2.13016775e-22 -0 0"/>
-      <geometry><mesh filename="./meshes/visual/Base_L.obj"/></geometry>
+      <geometry><mesh filename="./meshes/visual/Base.obj"/></geometry>
       <material name="ShoulderChrome"/>
     </visual>
     <collision>
       <origin xyz="0 0 6.938893904e-18" rpy="2.13016775e-22 -0 0"/>
-      <geometry><mesh filename="./meshes/collision/Base_L.stl"/></geometry>
+      <geometry><mesh filename="./meshes/collision/Base.stl"/></geometry>
     </collision>
   </link>
   <link name="Link1_L">
@@ -89,12 +90,12 @@
     </inertial>
     <visual>
       <origin xyz="0 2.220446049e-16 0" rpy="2.13016775e-22 -0 0"/>
-      <geometry><mesh filename="./meshes/visual/Link1_L.obj"/></geometry>
+      <geometry><mesh filename="./meshes/visual/Link1.obj"/></geometry>
       <material name="ArmShellWhite"/>
     </visual>
     <collision>
       <origin xyz="0 2.220446049e-16 0" rpy="2.13016775e-22 -0 0"/>
-      <geometry><mesh filename="./meshes/collision/Link1_L.stl"/></geometry>
+      <geometry><mesh filename="./meshes/collision/Link1.stl"/></geometry>
     </collision>
   </link>
   <link name="Link2_L">
@@ -105,12 +106,12 @@
     </inertial>
     <visual>
       <origin xyz="0 0 -2.220446049e-16" rpy="0 -0 0"/>
-      <geometry><mesh filename="./meshes/visual/Link2_L.obj"/></geometry>
+      <geometry><mesh filename="./meshes/visual/Link2.obj"/></geometry>
       <material name="ArmShellWhite"/>
     </visual>
     <collision>
       <origin xyz="0 0 -2.220446049e-16" rpy="0 -0 0"/>
-      <geometry><mesh filename="./meshes/collision/Link2_L.stl"/></geometry>
+      <geometry><mesh filename="./meshes/collision/Link2.stl"/></geometry>
     </collision>
   </link>
   <link name="Link3_L">
@@ -121,12 +122,12 @@
     </inertial>
     <visual>
       <origin xyz="0 -2.220446049e-16 -5.551115123e-17" rpy="6.047619729e-22 -0 0"/>
-      <geometry><mesh filename="./meshes/visual/Link3_L.obj"/></geometry>
+      <geometry><mesh filename="./meshes/visual/Link3.obj"/></geometry>
       <material name="ArmShellWhite"/>
     </visual>
     <collision>
       <origin xyz="0 -2.220446049e-16 -5.551115123e-17" rpy="6.047619729e-22 -0 0"/>
-      <geometry><mesh filename="./meshes/collision/Link3_L.stl"/></geometry>
+      <geometry><mesh filename="./meshes/collision/Link3.stl"/></geometry>
     </collision>
   </link>
   <link name="Link4_L">
@@ -137,12 +138,12 @@
     </inertial>
     <visual>
       <origin xyz="0 0 0" rpy="6.94760731e-25 1.127365686e-22 1.794752181e-27"/>
-      <geometry><mesh filename="./meshes/visual/Link4_L.obj"/></geometry>
+      <geometry><mesh filename="./meshes/visual/Link4.obj"/></geometry>
       <material name="ArmShellWhite"/>
     </visual>
     <collision>
       <origin xyz="0 0 0" rpy="6.94760731e-25 1.127365686e-22 1.794752181e-27"/>
-      <geometry><mesh filename="./meshes/collision/Link4_L.stl"/></geometry>
+      <geometry><mesh filename="./meshes/collision/Link4.stl"/></geometry>
     </collision>
   </link>
   <link name="Link5_L">
@@ -169,12 +170,12 @@
     </inertial>
     <visual>
       <origin xyz="0 4.235164736e-22 0" rpy="-5.848839276e-22 -6.519928121e-22 -2.478514054e-21"/>
-      <geometry><mesh filename="./meshes/visual/Link6_L.obj"/></geometry>
+      <geometry><mesh filename="./meshes/visual/Link6.obj"/></geometry>
       <material name="ArmShellWhite"/>
     </visual>
     <collision>
       <origin xyz="0 4.235164736e-22 0" rpy="-5.848839276e-22 -6.519928121e-22 -2.478514054e-21"/>
-      <geometry><mesh filename="./meshes/collision/Link6_L.stl"/></geometry>
+      <geometry><mesh filename="./meshes/collision/Link6.stl"/></geometry>
     </collision>
   </link>
   <link name="Link7_L">
@@ -201,12 +202,12 @@
     </inertial>
     <visual>
       <origin xyz="0 0 0" rpy="-2.13013664e-22 -0 0"/>
-      <geometry><mesh filename="./meshes/visual/Base_R.obj"/></geometry>
+      <geometry><mesh filename="./meshes/visual/Base.obj"/></geometry>
       <material name="ShoulderChrome"/>
     </visual>
     <collision>
       <origin xyz="0 0 0" rpy="-2.13013664e-22 -0 0"/>
-      <geometry><mesh filename="./meshes/collision/Base_R.stl"/></geometry>
+      <geometry><mesh filename="./meshes/collision/Base.stl"/></geometry>
     </collision>
   </link>
   <link name="Link1_R">
@@ -217,12 +218,12 @@
     </inertial>
     <visual>
       <origin xyz="0 0 0" rpy="-2.13013664e-22 -0 0"/>
-      <geometry><mesh filename="./meshes/visual/Link1_R.obj"/></geometry>
+      <geometry><mesh filename="./meshes/visual/Link1.obj"/></geometry>
       <material name="ArmShellWhite"/>
     </visual>
     <collision>
       <origin xyz="0 0 0" rpy="-2.13013664e-22 -0 0"/>
-      <geometry><mesh filename="./meshes/collision/Link1_R.stl"/></geometry>
+      <geometry><mesh filename="./meshes/collision/Link1.stl"/></geometry>
     </collision>
   </link>
   <link name="Link2_R">
@@ -233,12 +234,12 @@
     </inertial>
     <visual>
       <origin xyz="0 0 0" rpy="-6.781161283e-22 -0 0"/>
-      <geometry><mesh filename="./meshes/visual/Link2_R.obj"/></geometry>
+      <geometry><mesh filename="./meshes/visual/Link2.obj"/></geometry>
       <material name="ArmShellWhite"/>
     </visual>
     <collision>
       <origin xyz="0 0 0" rpy="-6.781161283e-22 -0 0"/>
-      <geometry><mesh filename="./meshes/collision/Link2_R.stl"/></geometry>
+      <geometry><mesh filename="./meshes/collision/Link2.stl"/></geometry>
     </collision>
   </link>
   <link name="Link3_R">
@@ -249,12 +250,12 @@
     </inertial>
     <visual>
       <origin xyz="0 2.220446049e-16 -5.551115123e-17" rpy="-6.047526404e-22 -0 0"/>
-      <geometry><mesh filename="./meshes/visual/Link3_R.obj"/></geometry>
+      <geometry><mesh filename="./meshes/visual/Link3.obj"/></geometry>
       <material name="ArmShellWhite"/>
     </visual>
     <collision>
       <origin xyz="0 2.220446049e-16 -5.551115123e-17" rpy="-6.047526404e-22 -0 0"/>
-      <geometry><mesh filename="./meshes/collision/Link3_R.stl"/></geometry>
+      <geometry><mesh filename="./meshes/collision/Link3.stl"/></geometry>
     </collision>
   </link>
   <link name="Link4_R">
@@ -265,12 +266,12 @@
     </inertial>
     <visual>
       <origin xyz="3.469446952e-18 5.551115123e-17 0" rpy="5.753571798e-22 -2.231092744e-22 2.841406931e-27"/>
-      <geometry><mesh filename="./meshes/visual/Link4_R.obj"/></geometry>
+      <geometry><mesh filename="./meshes/visual/Link4.obj"/></geometry>
       <material name="ArmShellWhite"/>
     </visual>
     <collision>
       <origin xyz="3.469446952e-18 5.551115123e-17 0" rpy="5.753571798e-22 -2.231092744e-22 2.841406931e-27"/>
-      <geometry><mesh filename="./meshes/collision/Link4_R.stl"/></geometry>
+      <geometry><mesh filename="./meshes/collision/Link4.stl"/></geometry>
     </collision>
   </link>
   <link name="Link5_R">
@@ -297,12 +298,12 @@
     </inertial>
     <visual>
       <origin xyz="-1.110223025e-16 0 -2.220446049e-16" rpy="1.466817457e-21 -3.759865212e-22 -3.210398469e-22"/>
-      <geometry><mesh filename="./meshes/visual/Link6_R.obj"/></geometry>
+      <geometry><mesh filename="./meshes/visual/Link6.obj"/></geometry>
       <material name="ArmShellWhite"/>
     </visual>
     <collision>
       <origin xyz="-1.110223025e-16 0 -2.220446049e-16" rpy="1.466817457e-21 -3.759865212e-22 -3.210398469e-22"/>
-      <geometry><mesh filename="./meshes/collision/Link6_R.stl"/></geometry>
+      <geometry><mesh filename="./meshes/collision/Link6.stl"/></geometry>
     </collision>
   </link>
   <link name="Link7_R">
@@ -329,11 +330,11 @@
     </inertial>
     <visual>
       <origin xyz="0 0 0" rpy="-1.212878268e-24 -1.05536587e-21 5.455313907e-22"/>
-      <geometry><mesh filename="./meshes/visual/gripL_Link1_L.obj"/></geometry>
+      <geometry><mesh filename="./meshes/visual/rag100_Link1_L.obj"/></geometry>
     </visual>
     <collision>
       <origin xyz="0 0 0" rpy="-1.212878268e-24 -1.05536587e-21 5.455313907e-22"/>
-      <geometry><mesh filename="./meshes/collision/gripL_Link1_L.stl"/></geometry>
+      <geometry><mesh filename="./meshes/collision/rag100_Link1_L.stl"/></geometry>
     </collision>
   </link>
   <link name="gripL_Link2_L">
@@ -344,11 +345,11 @@
     </inertial>
     <visual>
       <origin xyz="0 1.110223025e-16 0" rpy="-1.212878268e-24 -1.05536587e-21 5.455313907e-22"/>
-      <geometry><mesh filename="./meshes/visual/gripL_Link2_L.obj"/></geometry>
+      <geometry><mesh filename="./meshes/visual/rag100_Link2_L.obj"/></geometry>
     </visual>
     <collision>
       <origin xyz="0 1.110223025e-16 0" rpy="-1.212878268e-24 -1.05536587e-21 5.455313907e-22"/>
-      <geometry><mesh filename="./meshes/collision/gripL_Link2_L.stl"/></geometry>
+      <geometry><mesh filename="./meshes/collision/rag100_Link2_L.stl"/></geometry>
     </collision>
   </link>
   <link name="gripL_Link2_R">
@@ -359,11 +360,11 @@
     </inertial>
     <visual>
       <origin xyz="-1.387778781e-17 0 0" rpy="-1.212878268e-24 -1.05536587e-21 5.455313907e-22"/>
-      <geometry><mesh filename="./meshes/visual/gripL_Link2_R.obj"/></geometry>
+      <geometry><mesh filename="./meshes/visual/rag100_Link2_R.obj"/></geometry>
     </visual>
     <collision>
       <origin xyz="-1.387778781e-17 0 0" rpy="-1.212878268e-24 -1.05536587e-21 5.455313907e-22"/>
-      <geometry><mesh filename="./meshes/collision/gripL_Link2_R.stl"/></geometry>
+      <geometry><mesh filename="./meshes/collision/rag100_Link2_R.stl"/></geometry>
     </collision>
   </link>
   <link name="gripL_Link3_L">
@@ -374,11 +375,11 @@
     </inertial>
     <visual>
       <origin xyz="1.387778781e-17 2.220446049e-16 0" rpy="-1.212878268e-24 -1.05536587e-21 5.455313907e-22"/>
-      <geometry><mesh filename="./meshes/visual/gripL_Link3_L.obj"/></geometry>
+      <geometry><mesh filename="./meshes/visual/rag100_Link3_L.obj"/></geometry>
     </visual>
     <collision>
       <origin xyz="1.387778781e-17 2.220446049e-16 0" rpy="-1.212878268e-24 -1.05536587e-21 5.455313907e-22"/>
-      <geometry><mesh filename="./meshes/collision/gripL_Link3_L.stl"/></geometry>
+      <geometry><mesh filename="./meshes/collision/rag100_Link3_L.stl"/></geometry>
     </collision>
   </link>
   <link name="gripL_Link3_R">
@@ -389,11 +390,11 @@
     </inertial>
     <visual>
       <origin xyz="-1.387778781e-17 0 -2.220446049e-16" rpy="-1.212878268e-24 -1.05536587e-21 5.455313907e-22"/>
-      <geometry><mesh filename="./meshes/visual/gripL_Link3_R.obj"/></geometry>
+      <geometry><mesh filename="./meshes/visual/rag100_Link3_R.obj"/></geometry>
     </visual>
     <collision>
       <origin xyz="-1.387778781e-17 0 -2.220446049e-16" rpy="-1.212878268e-24 -1.05536587e-21 5.455313907e-22"/>
-      <geometry><mesh filename="./meshes/collision/gripL_Link3_R.stl"/></geometry>
+      <geometry><mesh filename="./meshes/collision/rag100_Link3_R.stl"/></geometry>
     </collision>
   </link>
   <link name="gripL_Link4_L">
@@ -404,11 +405,11 @@
     </inertial>
     <visual>
       <origin xyz="-6.938893904e-18 0 -2.220446049e-16" rpy="-1.212878268e-24 -1.05536587e-21 5.455313907e-22"/>
-      <geometry><mesh filename="./meshes/visual/gripL_Link4_L.obj"/></geometry>
+      <geometry><mesh filename="./meshes/visual/rag100_Link4_L.obj"/></geometry>
     </visual>
     <collision>
       <origin xyz="-6.938893904e-18 0 -2.220446049e-16" rpy="-1.212878268e-24 -1.05536587e-21 5.455313907e-22"/>
-      <geometry><mesh filename="./meshes/collision/gripL_Link4_L.stl"/></geometry>
+      <geometry><mesh filename="./meshes/collision/rag100_Link4_L.stl"/></geometry>
     </collision>
   </link>
   <link name="gripL_Link4_R">
@@ -419,11 +420,11 @@
     </inertial>
     <visual>
       <origin xyz="0 2.220446049e-16 0" rpy="-1.212878268e-24 -1.05536587e-21 5.455313907e-22"/>
-      <geometry><mesh filename="./meshes/visual/gripL_Link4_R.obj"/></geometry>
+      <geometry><mesh filename="./meshes/visual/rag100_Link4_R.obj"/></geometry>
     </visual>
     <collision>
       <origin xyz="0 2.220446049e-16 0" rpy="-1.212878268e-24 -1.05536587e-21 5.455313907e-22"/>
-      <geometry><mesh filename="./meshes/collision/gripL_Link4_R.stl"/></geometry>
+      <geometry><mesh filename="./meshes/collision/rag100_Link4_R.stl"/></geometry>
     </collision>
   </link>
   <link name="gripL_Link1_R">
@@ -434,11 +435,11 @@
     </inertial>
     <visual>
       <origin xyz="-3.469446952e-18 0 0" rpy="-1.212878268e-24 -1.05536587e-21 5.455313907e-22"/>
-      <geometry><mesh filename="./meshes/visual/gripL_Link1_R.obj"/></geometry>
+      <geometry><mesh filename="./meshes/visual/rag100_Link1_R.obj"/></geometry>
     </visual>
     <collision>
       <origin xyz="-3.469446952e-18 0 0" rpy="-1.212878268e-24 -1.05536587e-21 5.455313907e-22"/>
-      <geometry><mesh filename="./meshes/collision/gripL_Link1_R.stl"/></geometry>
+      <geometry><mesh filename="./meshes/collision/rag100_Link1_R.stl"/></geometry>
     </collision>
   </link>
   <link name="gripL_Base">
@@ -449,11 +450,11 @@
     </inertial>
     <visual>
       <origin xyz="2.220446049e-16 0 0" rpy="-2.051740521e-21 4.215296309e-22 -2.640027162e-21"/>
-      <geometry><mesh filename="./meshes/visual/gripL_Base_no_cable.obj"/></geometry>
+      <geometry><mesh filename="./meshes/visual/rag100_Base_no_cable.obj"/></geometry>
     </visual>
     <collision>
-      <origin xyz="0 0.003362 0.04855" rpy="0 0 0"/>
-      <geometry><box size="0.076 0.092 0.098"/></geometry>
+      <origin xyz="2.220446049e-16 0 0" rpy="-2.051740521e-21 4.215296309e-22 -2.640027162e-21"/>
+      <geometry><mesh filename="./meshes/collision/rag100_Base_no_cable.stl"/></geometry>
     </collision>
   </link>
   <link name="gripR_Link1_L">
@@ -464,11 +465,11 @@
     </inertial>
     <visual>
       <origin xyz="0 0 -2.220446049e-16" rpy="1.114010058e-21 -8.37375043e-22 1.303736306e-21"/>
-      <geometry><mesh filename="./meshes/visual/gripR_Link1_L.obj"/></geometry>
+      <geometry><mesh filename="./meshes/visual/rag100_Link1_L.obj"/></geometry>
     </visual>
     <collision>
       <origin xyz="0 0 -2.220446049e-16" rpy="1.114010058e-21 -8.37375043e-22 1.303736306e-21"/>
-      <geometry><mesh filename="./meshes/collision/gripR_Link1_L.stl"/></geometry>
+      <geometry><mesh filename="./meshes/collision/rag100_Link1_L.stl"/></geometry>
     </collision>
   </link>
   <link name="gripR_Link2_L">
@@ -479,11 +480,11 @@
     </inertial>
     <visual>
       <origin xyz="-1.387778781e-17 0 -2.220446049e-16" rpy="1.114010058e-21 -8.37375043e-22 1.303736306e-21"/>
-      <geometry><mesh filename="./meshes/visual/gripR_Link2_L.obj"/></geometry>
+      <geometry><mesh filename="./meshes/visual/rag100_Link2_L.obj"/></geometry>
     </visual>
     <collision>
       <origin xyz="-1.387778781e-17 0 -2.220446049e-16" rpy="1.114010058e-21 -8.37375043e-22 1.303736306e-21"/>
-      <geometry><mesh filename="./meshes/collision/gripR_Link2_L.stl"/></geometry>
+      <geometry><mesh filename="./meshes/collision/rag100_Link2_L.stl"/></geometry>
     </collision>
   </link>
   <link name="gripR_Link2_R">
@@ -494,11 +495,11 @@
     </inertial>
     <visual>
       <origin xyz="-6.938893904e-18 0 0" rpy="1.114010058e-21 -8.37375043e-22 1.303736306e-21"/>
-      <geometry><mesh filename="./meshes/visual/gripR_Link2_R.obj"/></geometry>
+      <geometry><mesh filename="./meshes/visual/rag100_Link2_R.obj"/></geometry>
     </visual>
     <collision>
       <origin xyz="-6.938893904e-18 0 0" rpy="1.114010058e-21 -8.37375043e-22 1.303736306e-21"/>
-      <geometry><mesh filename="./meshes/collision/gripR_Link2_R.stl"/></geometry>
+      <geometry><mesh filename="./meshes/collision/rag100_Link2_R.stl"/></geometry>
     </collision>
   </link>
   <link name="gripR_Link3_L">
@@ -509,11 +510,11 @@
     </inertial>
     <visual>
       <origin xyz="1.387778781e-17 -2.220446049e-16 0" rpy="1.114010058e-21 -8.37375043e-22 1.303736306e-21"/>
-      <geometry><mesh filename="./meshes/visual/gripR_Link3_L.obj"/></geometry>
+      <geometry><mesh filename="./meshes/visual/rag100_Link3_L.obj"/></geometry>
     </visual>
     <collision>
       <origin xyz="1.387778781e-17 -2.220446049e-16 0" rpy="1.114010058e-21 -8.37375043e-22 1.303736306e-21"/>
-      <geometry><mesh filename="./meshes/collision/gripR_Link3_L.stl"/></geometry>
+      <geometry><mesh filename="./meshes/collision/rag100_Link3_L.stl"/></geometry>
     </collision>
   </link>
   <link name="gripR_Link3_R">
@@ -524,11 +525,11 @@
     </inertial>
     <visual>
       <origin xyz="0 -2.220446049e-16 0" rpy="1.114010058e-21 -8.37375043e-22 1.303736306e-21"/>
-      <geometry><mesh filename="./meshes/visual/gripR_Link3_R.obj"/></geometry>
+      <geometry><mesh filename="./meshes/visual/rag100_Link3_R.obj"/></geometry>
     </visual>
     <collision>
       <origin xyz="0 -2.220446049e-16 0" rpy="1.114010058e-21 -8.37375043e-22 1.303736306e-21"/>
-      <geometry><mesh filename="./meshes/collision/gripR_Link3_R.stl"/></geometry>
+      <geometry><mesh filename="./meshes/collision/rag100_Link3_R.stl"/></geometry>
     </collision>
   </link>
   <link name="gripR_Link4_L">
@@ -539,11 +540,11 @@
     </inertial>
     <visual>
       <origin xyz="0 0 0" rpy="1.114010058e-21 -8.37375043e-22 1.303736306e-21"/>
-      <geometry><mesh filename="./meshes/visual/gripR_Link4_L.obj"/></geometry>
+      <geometry><mesh filename="./meshes/visual/rag100_Link4_L.obj"/></geometry>
     </visual>
     <collision>
       <origin xyz="0 0 0" rpy="1.114010058e-21 -8.37375043e-22 1.303736306e-21"/>
-      <geometry><mesh filename="./meshes/collision/gripR_Link4_L.stl"/></geometry>
+      <geometry><mesh filename="./meshes/collision/rag100_Link4_L.stl"/></geometry>
     </collision>
   </link>
   <link name="gripR_Link4_R">
@@ -554,11 +555,11 @@
     </inertial>
     <visual>
       <origin xyz="0 -2.220446049e-16 0" rpy="1.114010058e-21 -8.37375043e-22 1.303736306e-21"/>
-      <geometry><mesh filename="./meshes/visual/gripR_Link4_R.obj"/></geometry>
+      <geometry><mesh filename="./meshes/visual/rag100_Link4_R.obj"/></geometry>
     </visual>
     <collision>
       <origin xyz="0 -2.220446049e-16 0" rpy="1.114010058e-21 -8.37375043e-22 1.303736306e-21"/>
-      <geometry><mesh filename="./meshes/collision/gripR_Link4_R.stl"/></geometry>
+      <geometry><mesh filename="./meshes/collision/rag100_Link4_R.stl"/></geometry>
     </collision>
   </link>
   <link name="gripR_Link1_R">
@@ -569,11 +570,11 @@
     </inertial>
     <visual>
       <origin xyz="0 0 2.220446049e-16" rpy="1.114010058e-21 -8.37375043e-22 1.303736306e-21"/>
-      <geometry><mesh filename="./meshes/visual/gripR_Link1_R.obj"/></geometry>
+      <geometry><mesh filename="./meshes/visual/rag100_Link1_R.obj"/></geometry>
     </visual>
     <collision>
       <origin xyz="0 0 2.220446049e-16" rpy="1.114010058e-21 -8.37375043e-22 1.303736306e-21"/>
-      <geometry><mesh filename="./meshes/collision/gripR_Link1_R.stl"/></geometry>
+      <geometry><mesh filename="./meshes/collision/rag100_Link1_R.stl"/></geometry>
     </collision>
   </link>
   <link name="gripR_Base">
@@ -584,44 +585,44 @@
     </inertial>
     <visual>
       <origin xyz="0 6.776263578e-21 0" rpy="-1.803932493e-21 -4.230121858e-22 1.480648094e-22"/>
-      <geometry><mesh filename="./meshes/visual/gripR_Base_no_cable.obj"/></geometry>
+      <geometry><mesh filename="./meshes/visual/rag100_Base_no_cable.obj"/></geometry>
     </visual>
     <collision>
-      <origin xyz="0 0.003362 0.04855" rpy="0 0 0"/>
-      <geometry><box size="0.076 0.092 0.098"/></geometry>
+      <origin xyz="0 6.776263578e-21 0" rpy="-1.803932493e-21 -4.230121858e-22 1.480648094e-22"/>
+      <geometry><mesh filename="./meshes/collision/rag100_Base_no_cable.stl"/></geometry>
     </collision>
   </link>
   <link name="TCP_Link_L">
     <visual>
-      <origin xyz="0.0375 0.0372 0" rpy="-2.085454589e-22 -1.408675579e-22 3.141592654"/>
-      <geometry><mesh filename="./meshes/visual/TCP_Link_L__WristCamMount.obj"/></geometry>
+      <origin xyz="0 0 -0.002" rpy="0 -0 3.14159265359"/>
+      <geometry><mesh filename="./meshes/visual/WristCamMount.obj"/></geometry>
       <material name="MountBlack"/>
     </visual>
     <visual>
-      <origin xyz="-0.002084 -0.093431 0.047748" rpy="1.12330219 0.005201144184 -0.0417823719"/>
-      <geometry><mesh filename="./meshes/visual/TCP_Link_L__WristCam_L_Housing.obj"/></geometry>
-      <material name="CameraBody"/>
+      <origin xyz="5.58423884911e-12 -0.0876223240935 0.0379352397083" rpy="-0.443812294821 -6.25307740985e-15 -1.2821764042e-14"/>
+      <geometry><mesh filename="./meshes/visual/WristCam_Housing.obj"/></geometry>
+      <material name="WristCameraBody"/>
     </visual>
     <visual>
-      <origin xyz="-0.002084 -0.093431 0.047748" rpy="1.12330219 0.005201144184 -0.0417823719"/>
-      <geometry><mesh filename="./meshes/visual/TCP_Link_L__WristCam_L_Window.obj"/></geometry>
+      <origin xyz="5.58423884911e-12 -0.0876223240935 0.0379352397083" rpy="-0.443812294821 -6.25307740985e-15 -1.2821764042e-14"/>
+      <geometry><mesh filename="./meshes/visual/WristCam_Window.obj"/></geometry>
       <material name="CameraWindow"/>
     </visual>
   </link>
   <link name="TCP_Link_R">
     <visual>
-      <origin xyz="-0.0375 -0.0372 1.110223025e-16" rpy="1.383064213e-21 -1.254220028e-21 6.794721173e-22"/>
-      <geometry><mesh filename="./meshes/visual/TCP_Link_R__WristCamMount.obj"/></geometry>
+      <origin xyz="0 0 -0.002" rpy="0 -0 0"/>
+      <geometry><mesh filename="./meshes/visual/WristCamMount.obj"/></geometry>
       <material name="MountBlack"/>
     </visual>
     <visual>
-      <origin xyz="-0.00119 0.092377 0.051353" rpy="1.116506448 -0.001146779812 -3.11797645"/>
-      <geometry><mesh filename="./meshes/visual/TCP_Link_R__WristCam_R_Housing.obj"/></geometry>
-      <material name="CameraBody"/>
+      <origin xyz="-5.58423884911e-12 0.0876223240935 0.0379352397083" rpy="-0.443812294821 -6.25431506445e-15 3.14159265359"/>
+      <geometry><mesh filename="./meshes/visual/WristCam_Housing.obj"/></geometry>
+      <material name="WristCameraBody"/>
     </visual>
     <visual>
-      <origin xyz="-0.00119 0.092377 0.051353" rpy="1.116506448 -0.001146779812 -3.11797645"/>
-      <geometry><mesh filename="./meshes/visual/TCP_Link_R__WristCam_R_Window.obj"/></geometry>
+      <origin xyz="-5.58423884911e-12 0.0876223240935 0.0379352397083" rpy="-0.443812294821 -6.25431506445e-15 3.14159265359"/>
+      <geometry><mesh filename="./meshes/visual/WristCam_Window.obj"/></geometry>
       <material name="CameraWindow"/>
     </visual>
   </link>
@@ -758,7 +759,7 @@
     <child link="gripL_Link1_L"/>
     <axis xyz="2.275987479e-12 -9.104247657e-12 1"/>
     <limit lower="-1.74" upper="1.74" effort="1.344300032" velocity="3.140000105"/>
-    <dynamics damping="6"/>
+    <dynamics damping="0"/>
     <mimic joint="gripL_finger_joint" multiplier="-1" offset="0"/>
   </joint>
   <joint name="gripL_Joint2_L" type="fixed">
@@ -777,7 +778,7 @@
     <child link="gripL_Link3_L"/>
     <axis xyz="-1.41693319e-21 9.227294279e-24 -1"/>
     <limit lower="-1.74" upper="1.74" effort="1.344300032" velocity="3.140000105"/>
-    <dynamics damping="6"/>
+    <dynamics damping="0"/>
     <mimic joint="gripL_finger_joint" multiplier="-1" offset="0"/>
   </joint>
   <joint name="gripL_Joint3_R" type="revolute">
@@ -786,7 +787,7 @@
     <child link="gripL_Link3_R"/>
     <axis xyz="-1.41693319e-21 9.227294279e-24 -1"/>
     <limit lower="-1.74" upper="1.74" effort="1.344300032" velocity="3.140000105"/>
-    <dynamics damping="6"/>
+    <dynamics damping="0"/>
     <mimic joint="gripL_finger_joint" multiplier="1" offset="0"/>
   </joint>
   <joint name="gripL_Joint4_L" type="revolute">
@@ -795,7 +796,7 @@
     <child link="gripL_Link4_L"/>
     <axis xyz="1.41693319e-21 -9.227294279e-24 1"/>
     <limit lower="-1.74" upper="1.74" effort="1.344300032" velocity="3.140000105"/>
-    <dynamics damping="6"/>
+    <dynamics damping="0"/>
     <mimic joint="gripL_finger_joint" multiplier="-1" offset="0"/>
   </joint>
   <joint name="gripL_Joint4_R" type="revolute">
@@ -804,7 +805,7 @@
     <child link="gripL_Link4_R"/>
     <axis xyz="-1.41693319e-21 9.227294279e-24 -1"/>
     <limit lower="-1.74" upper="1.74" effort="1.344300032" velocity="3.140000105"/>
-    <dynamics damping="6"/>
+    <dynamics damping="0"/>
     <mimic joint="gripL_finger_joint" multiplier="-1" offset="0"/>
   </joint>
   <joint name="gripL_finger_joint" type="revolute">
@@ -812,11 +813,11 @@
     <parent link="gripL_Base"/>
     <child link="gripL_Link1_R"/>
     <axis xyz="2.275987479e-12 -9.104247657e-12 1"/>
-    <limit lower="0" upper="0.8000000093" effort="8.065999985" velocity="3.140000105"/>
+    <limit lower="0" upper="0.8281179735" effort="8.0664" velocity="3.140000105"/>
     <dynamics damping="6"/>
   </joint>
   <joint name="gripL_mount" type="fixed">
-    <origin xyz="1.694065895e-21 2.220446049e-16 0.0075" rpy="1.336367787e-21 -8.490197897e-22 1.57080007"/>
+    <origin xyz="1.694065895e-21 2.220446049e-16 0.0055" rpy="1.336367787e-21 -8.490197897e-22 1.57080007"/>
     <parent link="TCP_Link_L"/>
     <child link="gripL_Base"/>
   </joint>
@@ -826,7 +827,7 @@
     <child link="gripR_Link1_L"/>
     <axis xyz="2.275987479e-12 -9.104247657e-12 1"/>
     <limit lower="-1.74" upper="1.74" effort="1.344300032" velocity="3.140000105"/>
-    <dynamics damping="6"/>
+    <dynamics damping="0"/>
     <mimic joint="gripR_finger_joint" multiplier="-1" offset="0"/>
   </joint>
   <joint name="gripR_Joint2_L" type="fixed">
@@ -845,7 +846,7 @@
     <child link="gripR_Link3_L"/>
     <axis xyz="-2.731461388e-22 5.054428151e-23 -1"/>
     <limit lower="-1.74" upper="1.74" effort="1.344300032" velocity="3.140000105"/>
-    <dynamics damping="6"/>
+    <dynamics damping="0"/>
     <mimic joint="gripR_finger_joint" multiplier="-1" offset="0"/>
   </joint>
   <joint name="gripR_Joint3_R" type="revolute">
@@ -854,7 +855,7 @@
     <child link="gripR_Link3_R"/>
     <axis xyz="-2.731461388e-22 5.054428151e-23 -1"/>
     <limit lower="-1.74" upper="1.74" effort="1.344300032" velocity="3.140000105"/>
-    <dynamics damping="6"/>
+    <dynamics damping="0"/>
     <mimic joint="gripR_finger_joint" multiplier="1" offset="0"/>
   </joint>
   <joint name="gripR_Joint4_L" type="revolute">
@@ -863,7 +864,7 @@
     <child link="gripR_Link4_L"/>
     <axis xyz="2.731461388e-22 -5.054428151e-23 1"/>
     <limit lower="-1.74" upper="1.74" effort="1.344300032" velocity="3.140000105"/>
-    <dynamics damping="6"/>
+    <dynamics damping="0"/>
     <mimic joint="gripR_finger_joint" multiplier="-1" offset="0"/>
   </joint>
   <joint name="gripR_Joint4_R" type="revolute">
@@ -872,7 +873,7 @@
     <child link="gripR_Link4_R"/>
     <axis xyz="-2.731461388e-22 5.054428151e-23 -1"/>
     <limit lower="-1.74" upper="1.74" effort="1.344300032" velocity="3.140000105"/>
-    <dynamics damping="6"/>
+    <dynamics damping="0"/>
     <mimic joint="gripR_finger_joint" multiplier="-1" offset="0"/>
   </joint>
   <joint name="gripR_finger_joint" type="revolute">
@@ -880,11 +881,11 @@
     <parent link="gripR_Base"/>
     <child link="gripR_Link1_R"/>
     <axis xyz="2.275987479e-12 -9.104247657e-12 1"/>
-    <limit lower="0" upper="0.8000000093" effort="8.065999985" velocity="3.140000105"/>
+    <limit lower="0" upper="0.8281179735" effort="8.0664" velocity="3.140000105"/>
     <dynamics damping="6"/>
   </joint>
   <joint name="gripR_mount" type="fixed">
-    <origin xyz="-3.388131789e-21 -2.220446049e-16 0.0075" rpy="-1.8039638e-21 -2.11707808e-21 1.57080007"/>
+    <origin xyz="-3.388131789e-21 -2.220446049e-16 0.0055" rpy="-1.8039638e-21 -2.11707808e-21 1.57080007"/>
     <parent link="TCP_Link_R"/>
     <child link="gripR_Base"/>
   </joint>
@@ -897,5 +898,23 @@
     <origin xyz="0 -0.095 0" rpy="1.570800022 -1.570792631 0"/>
     <parent link="Link7_R"/>
     <child link="TCP_Link_R"/>
+  </joint>
+  <link name="head_camera_optical_frame"/>
+  <joint name="head_camera_optical_frame_joint" type="fixed">
+    <origin xyz="0.127360321876 -0.00348763354862 1.19998104023" rpy="-2.55189505048 0.01564039637 -1.58534584668"/>
+    <parent link="Link_Base"/>
+    <child link="head_camera_optical_frame"/>
+  </joint>
+  <link name="left_wrist_camera_optical_frame"/>
+  <joint name="left_wrist_camera_optical_frame_joint" type="fixed">
+    <origin xyz="-0.000971984024626 -0.085622327671 0.0389612368081" rpy="-0.434395678039 0.0220466905007 -0.00398951405411"/>
+    <parent link="TCP_Link_L"/>
+    <child link="left_wrist_camera_optical_frame"/>
+  </joint>
+  <link name="right_wrist_camera_optical_frame"/>
+  <joint name="right_wrist_camera_optical_frame_joint" type="fixed">
+    <origin xyz="-0.00182690703465 0.0885769026593 0.0399352406634" rpy="-0.470133455529 -0.0122004384185 -3.11868413553"/>
+    <parent link="TCP_Link_R"/>
+    <child link="right_wrist_camera_optical_frame"/>
   </joint>
 </robot>

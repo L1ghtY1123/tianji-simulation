@@ -39,10 +39,10 @@ parser.add_argument("--backend", choices=["isaacsim", "isaac", "mujoco"], defaul
                     help="physics backend (isaacsim needs $ISAACSIM_PYTHON_EXE; "
                          "mujoco needs `pip install mujoco`)")
 parser.add_argument("--gui", action="store_true")
+parser.add_argument("--controller-version", type=int, choices=(100343, 100343007),
+                    help="controller version register (default: match the SDK command framing)")
 parser.add_argument("--usd", default=None, help="[isaacsim] robot USD path")
-parser.add_argument("--urdf", default=None, help="[mujoco] robot URDF path "
-                    "(default: selected tianji_base Marvin camera model; "
-                    "portable snapshot when the base model is absent)")
+parser.add_argument("--urdf", default=None, help="[mujoco] robot URDF path (default: bundled Marvin model)")
 # ========================================
 # MODIFICATION START: describe the single-object editable scene
 # ========================================
@@ -83,27 +83,22 @@ parser.add_argument("--duration", type=float, default=0.0, help="seconds to run 
 parser.add_argument("--quiet", action="store_true", help="do not log every SDK command")
 # Isaac 相机采集端点(jason-dev)
 parser.add_argument("--no-camera-server", action="store_true",
-                    help="[isaacsim] disable the three-camera RGB collection endpoint")
+                    help="disable the three-camera collection endpoint")
+parser.add_argument('--camera-calibration', help='[mujoco] camera calibration (default: bundled RGBD profile)')
 parser.add_argument("--camera-bind", default="127.0.0.1",
                     help="[isaacsim] bind address for the RGB collection endpoint")
-parser.add_argument("--camera-port", type=int, default=8765,
+parser.add_argument("--camera-port", type=int, default=None,
                     help="[isaacsim] port for the RGB collection endpoint (default: 8765)")
 parser.add_argument("--camera-fps", type=float, default=15.0,
                     help="[isaacsim] published RGB frame-set rate (default: 15)")
 parser.add_argument("--camera-jpeg-quality", type=int, default=90,
                     help="[isaacsim] RGB JPEG quality, 30..100 (default: 90)")
-parser.add_argument(
-    "--scene-host",
-    default="127.0.0.1",
-    help="[mujoco] Web-owned scene service host (default: 127.0.0.1)",
-)
-parser.add_argument(
-    "--scene-port",
-    type=int,
-    default=8000,
-    help="[mujoco] Web-owned scene service port (default: 8000)",
-)
+parser.add_argument('--scene-bind', default='127.0.0.1', help='[mujoco] private scene API bind address')
+parser.add_argument('--scene-api-port', type=int, default=8767)
+parser.add_argument('--scene-data-dir', default='var/simulation-scene')
 args = parser.parse_args()
+if args.camera_port is None:
+    args.camera_port = 8766 if args.backend == 'mujoco' else 8765
 
 logging.basicConfig(level=logging.INFO, format="[%(asctime)s] %(name)s: %(message)s",
                     datefmt="%H:%M:%S")
@@ -148,14 +143,15 @@ def main_mujoco():
         build_marvin_runtime,
         run_twin_sim_mujoco,
     )
-    from marvin.twin.scene_sync import SceneSynchronizer
+    from marvin.twin.scene_server import SceneServer
 
     if args.env_usd:
         log.warning("--env-usd is isaacsim-only, ignored for the mujoco backend")
-    if not args.no_camera_server:
-        log.warning("Isaac camera server is unavailable with the mujoco backend")
+    from marvin.twin.mujoco_cameras import MujocoCameraServer, load_calibration
+    calibration = None if args.no_camera_server else load_calibration(args.camera_calibration)
+    camera_source = None
     controller = None
-    scene_synchronizer = None
+    scene_server = None
     try:
         # ========================================
         # MODIFICATION START: pass the explicit MuJoCo low-level control rate
@@ -164,18 +160,22 @@ def main_mujoco():
             args.urdf or DEFAULT_URDF,
             scene=args.scene,
             control_hz=args.mujoco_control_hz,
+            camera_calibration=calibration,
         )
         # ========================================
         # MODIFICATION END: pass the explicit MuJoCo low-level control rate
         # ========================================
         adapter = PhysicsMailbox()
-        if runtime.scene_editor is not None:
-            scene_synchronizer = SceneSynchronizer(
-                base_url=f"http://{args.scene_host}:{args.scene_port}"
-            ).start()
         controller = VirtualMarvinController(adapter, bind_ip=args.bind_ip,
-                                             state_hz=args.state_hz,
+                                             state_hz=args.state_hz, controller_version=args.controller_version,
                                              log_commands=not args.quiet).start()
+        if runtime.scene_editor is not None:
+            scene_server = SceneServer(args.scene_data_dir, bind=args.scene_bind,
+                                       port=args.scene_api_port, edit_guard=controller.scene_edit).start()
+        if calibration is not None:
+            camera_source = MujocoCameraServer(calibration, bind=args.camera_bind,
+                                               port=args.camera_port, fps=args.camera_fps,
+                                               scene_status=scene_server.state.snapshot).start()
         banner("mujoco")
         run_twin_sim_mujoco(
             runtime.model,
@@ -187,17 +187,22 @@ def main_mujoco():
             scene_editor=runtime.scene_editor,
             scene_mailbox=(
                 None
-                if scene_synchronizer is None
-                else scene_synchronizer.mailbox
+                if scene_server is None
+                else scene_server.state
             ),
+            camera_source=camera_source,
+            scene_edit_guard=controller.scene_edit,
+            reset_scene_commands=controller.reset_scene_commands,
         )
     except KeyboardInterrupt:
         pass
     finally:
+        if camera_source is not None:
+            camera_source.close()
         if controller is not None:
             controller.stop()
-        if scene_synchronizer is not None:
-            scene_synchronizer.stop()
+        if scene_server is not None:
+            scene_server.close()
 
 
 # ========================================
@@ -257,7 +262,7 @@ def main_isaac():
 
         adapter = IsaacPhysicsAdapter()
         controller = VirtualMarvinController(adapter, bind_ip=args.bind_ip,
-                                             state_hz=args.state_hz,
+                                             state_hz=args.state_hz, controller_version=args.controller_version,
                                              log_commands=not args.quiet).start()
         banner("isaacsim")
         run_twin_sim(sim, robot, adapter, render=args.gui,

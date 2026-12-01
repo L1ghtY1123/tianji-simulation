@@ -34,11 +34,17 @@ class PhysicsMailbox:
         # MODIFICATION END: store desired joint velocity with each target
         # ========================================
         self._grip_fraction = [1.0, 1.0]
+        self._grip_torque_pct = [40, 40]
+        self._measured_grip_fraction = None
 
     # --- called from the controller thread ---
     def get_joint_state(self):
         with self._lock:
             return self._pos_deg.copy(), self._vel_deg.copy()
+
+    def get_gripper_state(self):
+        with self._lock:
+            return None if self._measured_grip_fraction is None else list(self._measured_grip_fraction)
 
     # ========================================
     # MODIFICATION START: accept standard PD trajectory references
@@ -66,13 +72,25 @@ class PhysicsMailbox:
         with self._lock:
             self._grip_fraction[arm_idx] = float(fraction)
 
+    def set_gripper_command(self, arm_idx, fraction, torque_pct):
+        with self._lock:
+            self._grip_fraction[arm_idx] = float(fraction)
+            self._grip_torque_pct[arm_idx] = max(0, min(100, int(torque_pct)))
+
     # --- called from the sim loop ---
     def publish_state(self, pos_deg, vel_deg):
         with self._lock:
             self._pos_deg[:] = pos_deg
             self._vel_deg[:] = vel_deg
 
-    def consume(self):
+    def publish_gripper_state(self, open_fractions):
+        values = np.asarray(open_fractions, dtype=float)
+        if values.shape != (2,) or not np.isfinite(values).all() or np.any((values < 0) | (values > 1)):
+            raise ValueError('gripper feedback requires two measured open fractions within [0,1]')
+        with self._lock:
+            self._measured_grip_fraction = values.tolist()
+
+    def consume(self, *, include_gripper_torque=False):
         with self._lock:
             targets = [t.copy() if t is not None else None for t in self._target_deg]
             # ========================================
@@ -89,6 +107,8 @@ class PhysicsMailbox:
             # ========================================
             # MODIFICATION START: expose the complete trajectory reference
             # ========================================
+            if include_gripper_torque:
+                return targets, target_velocities, grips, list(self._grip_torque_pct)
             return targets, target_velocities, grips
             # ========================================
             # MODIFICATION END: expose the complete trajectory reference

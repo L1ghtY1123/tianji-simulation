@@ -17,6 +17,7 @@ The physics adapter must provide (thread-safe, non-blocking):
 """
 
 import ctypes
+from contextlib import contextmanager
 import logging
 import socket
 import struct
@@ -26,13 +27,14 @@ import time
 import numpy as np
 
 from . import protocol as P
-from .rag_gripper import VirtualRAGGripper
+from .rag_gripper import STATE_CLOSING_BLOCKED, STATE_OPENING_BLOCKED, STATE_WAIT, VirtualRAGGripper
 
 log = logging.getLogger("marvin.twin")
 
 TRAJ_DT = 0.02          # PLN trajectory points are authored at 50 Hz (CAxisSpPln m_ts)
 LOW_SPEED_DEG_S = 0.5   # all-joints threshold for m_LowSpdFlag
 CONTROLLER_VERSION = 100343
+FY_CONTROLLER_VERSION = 100343007
 
 
 # ========================================
@@ -119,10 +121,15 @@ class _ArmState:
 
 class VirtualMarvinController:
     def __init__(self, physics, bind_ip="0.0.0.0", state_hz=1000.0,
-                 gripper_dev_ids=(1, 2), log_commands=True):
+                 gripper_dev_ids=(1, 2), log_commands=True, controller_version=None):
         self.physics = physics
         self.state_hz = float(state_hz)
         self.log_commands = log_commands
+        if controller_version not in (None, CONTROLLER_VERSION, FY_CONTROLLER_VERSION):
+            raise ValueError("Unsupported Marvin controller protocol version")
+        self._versions = {b"FX": controller_version or CONTROLLER_VERSION,
+                          b"FY": controller_version or FY_CONTROLLER_VERSION}
+        self._state_lock = threading.RLock()
         self.arms = [_ArmState(), _ArmState()]
         self.pad_echo = 0
         self.serial = 0
@@ -161,20 +168,50 @@ class VirtualMarvinController:
         self._sock.close()
 
     # ------------------------------------------------------------------ main loop
+    @contextmanager
+    def scene_edit(self, resetting=False):
+        """Keep scene compilation and controller command admission mutually exclusive."""
+        with self._state_lock:
+            if any(arm.cur_state or arm.traj_state for arm in self.arms):
+                raise ValueError('请先停止轨迹并禁用双臂，再修改仿真场景')
+            permitted = {STATE_WAIT, STATE_CLOSING_BLOCKED, STATE_OPENING_BLOCKED} if resetting else {STATE_WAIT}
+            if any(gripper.action_state not in permitted for gripper in self.grippers):
+                raise ValueError('夹爪正在运动，不能修改仿真场景')
+            yield
+
+    def _send_gripper_target(self, index, gripper):
+        if hasattr(self.physics, 'set_gripper_command'):
+            self.physics.set_gripper_command(index, gripper.open_fraction, gripper.torque_pct)
+        elif hasattr(self.physics, 'set_gripper_fraction'):
+            self.physics.set_gripper_fraction(index, gripper.open_fraction)
+
+    def reset_scene_commands(self, startup_positions_deg):
+        """Called inside scene_edit on the physics thread while both arms are disabled."""
+        self.arms = [_ArmState(), _ArmState()]
+        for index, gripper in enumerate(self.grippers):
+            fresh = VirtualRAGGripper(dev_id=gripper.dev_id)
+            fresh.mode, fresh.speed_pct, fresh.torque_pct = gripper.mode, gripper.speed_pct, gripper.torque_pct
+            self.grippers[index] = fresh
+            self._send_gripper_target(index, fresh)
+        for index, position in enumerate(startup_positions_deg):
+            self.physics.set_joint_target(index, position, np.zeros(7))
+
     def _spin(self):
         period = 1.0 / self.state_hz
         next_t = time.monotonic()
         while not self._stop.is_set():
-            self._drain_rx()
-            self._tick_trajectories(period)
-            for i, g in enumerate(self.grippers):
-                g.tick(period)
-                if hasattr(self.physics, "set_gripper_fraction"):
-                    self.physics.set_gripper_fraction(i, g.open_fraction)
-            if self._client_addr is not None:
-                self._send_state()
-                while self._ch_out:
-                    self._sock.sendto(self._ch_out.pop(0), (self._client_addr[0], P.UDP_CLIENT_PORT))
+            with self._state_lock:
+                self._drain_rx()
+                self._tick_trajectories(period)
+                measured_grips = (self.physics.get_gripper_state()
+                                  if hasattr(self.physics, 'get_gripper_state') else None)
+                for i, g in enumerate(self.grippers):
+                    g.tick(period, None if measured_grips is None else measured_grips[i])
+                    self._send_gripper_target(i, g)
+                if self._client_addr is not None:
+                    self._send_state()
+                    while self._ch_out:
+                        self._sock.sendto(self._ch_out.pop(0), (self._client_addr[0], P.UDP_CLIENT_PORT))
             next_t += period
             delay = next_t - time.monotonic()
             if delay > 0:
@@ -206,17 +243,42 @@ class VirtualMarvinController:
             if cells is None:
                 log.warning("dropped malformed %s frame (%d bytes)", buf[:2], len(buf))
                 continue
+            # The SDK reads VERSION using its command framing before it sends any
+            # arm mode commands. Older FX clients use the original register value.
+            self.params["VERSION"] = self._versions[buf[:2]]
+            tags = []
+            uploads = []
+            frame_ok = True
             for ins, payload in cells:
                 try:
-                    self._apply_cell(ins, payload)
+                    if ins == P.CMD_RET_REQUES:
+                        if len(payload) != 1:
+                            raise ValueError("confirmation tag must have one byte")
+                        tags.append(payload[0])
+                    else:
+                        upload = self._apply_cell(ins, payload)
+                        if upload is not None:
+                            uploads.append(upload)
                 except Exception:
+                    frame_ok = False
                     log.exception("error applying cell ins=%d", ins)
+            # The SDK waits for each datagram's tag. Publish it before reading the next datagram.
+            if frame_ok:
+                for tag in tags:
+                    self.pad_echo = tag
+                    sent = self._send_state()
+                    if not sent:
+                        log.warning("confirmation send failed ack=%d", tag)
+                    sent_ns = time.monotonic_ns() if sent else None
+                    for name, serial, count, received, expected in uploads:
+                        log.info("trajectory upload arm=%s serial=%d count=%d received=%d/%d "
+                                 "ack=%d sent_monotonic_ns=%s", name, serial, count, received,
+                                 expected, tag, sent_ns)
+            if uploads and (not tags or not frame_ok):
+                log.warning("unconfirmed trajectory upload batches=%s", uploads)
 
     # ------------------------------------------------------------------ commands
     def _apply_cell(self, ins, payload):
-        if ins == P.CMD_RET_REQUES:
-            self.pad_echo = payload[0] if payload else 0
-            return
         if ins == P.CMD_CFG_OPERATION:
             self._handle_cfg(payload)
             return
@@ -269,7 +331,7 @@ class VirtualMarvinController:
             if self.log_commands:
                 log.info("arm %s trajectory init: %d points expected", name, arm.traj_expected)
         elif base == P.CMD_SET_TRAJ:
-            _serial = struct.unpack_from("<i", payload)[0]
+            serial = struct.unpack_from("<i", payload)[0]
             pts = np.frombuffer(payload, dtype="<f4", offset=4)
             arm.traj_points.extend(pts.reshape(-1, 7).astype(np.float64))
             if len(arm.traj_points) >= arm.traj_expected > 0:
@@ -277,6 +339,7 @@ class VirtualMarvinController:
                 if self.log_commands:
                     log.info("arm %s trajectory received: %d points (%.1f s @50Hz)",
                              name, len(arm.traj_points), len(arm.traj_points) * TRAJ_DT)
+            return name, serial, pts.size // 7, len(arm.traj_points), arm.traj_expected
         elif base == P.CMD_RUN_TRAJ:
             if arm.traj_state == 2 and arm.traj_points:
                 arm.traj_state = 3
@@ -286,6 +349,9 @@ class VirtualMarvinController:
                 if self.log_commands:
                     log.info("arm %s trajectory playback started", name)
         elif base == P.CMD_STOP_TRAJ:
+            if arm.traj_state in (1, 2):
+                log.warning("arm %s stopped during upload: received %d/%d points, state %d",
+                            name, len(arm.traj_points), arm.traj_expected, arm.traj_state)
             arm.traj_state = 0
             arm.traj_points = []
             # ========================================
@@ -436,5 +502,6 @@ class VirtualMarvinController:
         d.m_Out[1].m_pad = bytes([self.pad_echo & 0xFF])
         try:
             self._sock.sendto(P.build_state_frame(d), (self._client_addr[0], P.UDP_CLIENT_PORT))
+            return True
         except OSError:
-            pass
+            return False

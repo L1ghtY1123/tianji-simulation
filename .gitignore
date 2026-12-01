@@ -5,3 +5,4 @@ outputs/
 _archive/
 nohup.out
 MUJOCO_LOG.TXT
+/deploy/instance.env

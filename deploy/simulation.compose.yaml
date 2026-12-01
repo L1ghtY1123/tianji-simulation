@@ -1,0 +1,47 @@
+# Standalone Simulation instance. Start Base and Luna separately in their repos.
+name: tianji-simulation-${TIANJI_SIM_INSTANCE:-default}
+services:
+  simulation:
+    image: ${TIANJI_MUJOCO_IMAGE:-tianji-simulation:0.1.0}
+    pull_policy: never
+    container_name: tianji-simulation-${TIANJI_SIM_INSTANCE:-default}
+    cpus: 3
+    gpus: all
+    init: true
+    restart: unless-stopped
+    working_dir: /opt/simulation
+    volumes:
+      - ../:/opt/simulation:ro
+      - simulation-state:/var/lib/tianji-simulation
+      - /tmp/.X11-unix:/tmp/.X11-unix:ro
+      - ${HOME}/.cache/tianji-simulation/${TIANJI_SIM_INSTANCE:-default}.Xauthority:/tmp/tianji-xauthority:ro
+    environment:
+      PYTHONDONTWRITEBYTECODE: '1'
+      MUJOCO_GL: egl
+      DISPLAY: ${DISPLAY:-:0}
+      XAUTHORITY: /tmp/tianji-xauthority
+      OMP_NUM_THREADS: '1'
+      OPENBLAS_NUM_THREADS: '1'
+      LP_NUM_THREADS: '1'
+      NVIDIA_DRIVER_CAPABILITIES: graphics,utility,compute,display
+    entrypoint: [python, scripts/run_digital_twin.py, --backend, mujoco]
+    command: [--scene, none, --bind-ip, 0.0.0.0, --scene-bind, 0.0.0.0,
+              --scene-api-port, '${JODELL_SIM_SCENE_PORT:-8767}', --scene-data-dir, /var/lib/tianji-simulation,
+              --camera-bind, 0.0.0.0, --camera-port, '${TIANJI_MUJOCO_CAMERA_PORT:-8766}',
+              --camera-fps, '10', --quiet, --gui]
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:${JODELL_SIM_SCENE_PORT:-8767}/v1/health',timeout=3); urllib.request.urlopen('http://127.0.0.1:${TIANJI_MUJOCO_CAMERA_PORT:-8766}/v1/health',timeout=3)"]
+      interval: 5s
+      timeout: 10s
+      start_period: 30s
+      retries: 12
+    networks:
+      simulation:
+        ipv4_address: ${TIANJI_MUJOCO_IP:-${TIANJI_SIM_PREFIX:-172.29.79}.3}
+networks:
+  simulation:
+    name: ${TIANJI_SIM_DOCKER_NETWORK:-tianji-sim-${TIANJI_SIM_INSTANCE:-default}}
+    external: true
+volumes:
+  simulation-state:
+    name: ${TIANJI_SIM_STATE_VOLUME:-tianji-simulation-${TIANJI_SIM_INSTANCE:-default}-state}

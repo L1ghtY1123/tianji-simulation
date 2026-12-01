@@ -87,6 +87,7 @@ readonly WEB_PORT=8000
 readonly CAMERA_PORT="${TIANJI_SIM_CAMERA_PORT:-8765}"
 readonly HOST_CAMERA_PORT="${TIANJI_ISAAC_CAMERA_PORT:-$CAMERA_PORT}"
 readonly CAMERA_URL="http://$BRIDGE_IP:$CAMERA_PORT"
+readonly MUJOCO_CAMERA_URL="http://$MUJOCO_IP:${TIANJI_MUJOCO_CAMERA_PORT:-8766}"
 readonly HOST_CAMERA_HEALTH="http://127.0.0.1:$HOST_CAMERA_PORT/v1/health"
 readonly PROXY_CAMERA_HEALTH="$CAMERA_URL/v1/health"
 if [[ "$CONSOLE_RUNTIME" == extension ]]; then
@@ -150,7 +151,7 @@ die() {
 usage() {
   local image_description
   if [[ "$CONSOLE_RUNTIME" == extension ]]; then
-    image_description=${IMAGE_OVERRIDE:-'jodell-console:<docker/VERSION>'}
+    image_description=${IMAGE_OVERRIDE:-'jodell-console:0.2.0'}
   else
     image_description=${IMAGE_OVERRIDE:-'tianji-base-console:<docker/VERSION>-cpu'}
   fi
@@ -158,17 +159,17 @@ usage() {
   # MODIFICATION START: document the cuRobo V2 source override
   # ========================================
   cat <<EOF
-Usage: $(basename "$0") [--backend isaac|mujoco] [--camera-mode isaac|none]
+Usage: $(basename "$0") [--backend isaac|mujoco] [--camera-mode isaac|mujoco|none]
        $(basename "$0") --stop
        $(basename "$0") --stop-camera-proxy
 
 With no argument, preserve the collector default: an isolated console for a
-host Isaac twin, with its bridge-only camera proxy.  MuJoCo defaults to a
-robot-only console and does not require an Isaac camera endpoint.
+host Isaac twin, with its bridge-only camera proxy. MuJoCo uses the three-view
+RGBD endpoint on its isolated container; no Isaac endpoint is required.
 
   --backend isaac|mujoco    twin used by this console (default: isaac)
   --with-curobo             用 cuRobo GPU 镜像并挂载 GPU（仿真也能用 cuRobo 规划）
-  --camera-mode isaac|none  camera source; default follows backend
+  --camera-mode isaac|mujoco|none  camera source; default follows backend
                             (isaac -> isaac, mujoco -> none)
   --stop                    stop/remove $CONTAINER and managed camera proxy
   --stop-camera-proxy       stop only this instance's managed camera proxy
@@ -183,7 +184,7 @@ Optional environment overrides:
   TIANJI_BASE_ROOT             tianji_base checkout (default: $BASE_ROOT)
   TIANJI_CUROBO_ROOT           cuRobo V2 checkout (default: $CUROBO_ROOT)
   TIANJI_SIM_BACKEND           isaac or mujoco
-  TIANJI_SIM_CAMERA_MODE       auto, isaac, or none
+  TIANJI_SIM_CAMERA_MODE       auto, isaac, mujoco, or none
   TIANJI_SIM_ROBOT_IP          IP shown for the twin (advanced override)
   TIANJI_SIM_DOCKER_IMAGE      full console/collector image (default: $image_description)
   TIANJI_SIM_DOCKER_NETWORK    per-user Docker network name
@@ -215,7 +216,7 @@ resolve_image() {
   [[ "$version" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]] || \
     die "invalid base console image version in $version_file: $version"
   if [[ "$CONSOLE_RUNTIME" == extension ]]; then
-    IMAGE="jodell-console:${version}"
+    IMAGE="jodell-console:0.2.0"
   else
     IMAGE="tianji-base-console:${version}-cpu"
   fi
@@ -259,7 +260,7 @@ parse_args() {
         shift
         ;;
       --camera-mode)
-        (($# >= 2)) || die "--camera-mode requires isaac or none"
+        (($# >= 2)) || die "--camera-mode requires isaac, mujoco, or none"
         CAMERA_MODE=$2
         shift 2
         ;;
@@ -302,14 +303,17 @@ parse_args() {
     if [[ "$BACKEND" == isaac ]]; then
       CAMERA_MODE=isaac
     else
-      CAMERA_MODE=none
+      CAMERA_MODE=mujoco
     fi
   fi
-  [[ "$CAMERA_MODE" == isaac || "$CAMERA_MODE" == none ]] || \
-    die "camera mode must be auto, isaac, or none (got: $CAMERA_MODE)"
+  [[ "$CAMERA_MODE" == isaac || "$CAMERA_MODE" == mujoco || "$CAMERA_MODE" == none ]] || \
+    die "camera mode must be auto, isaac, mujoco, or none (got: $CAMERA_MODE)"
 
   if [[ "$BACKEND" == mujoco && "$CAMERA_MODE" == isaac ]]; then
-    die "MuJoCo has no calibrated camera endpoint; use --camera-mode none"
+    die "MuJoCo requires --camera-mode mujoco or none"
+  fi
+  if [[ "$CAMERA_MODE" == mujoco && ( "$BACKEND" != mujoco || "$CONSOLE_RUNTIME" == legacy ) ]]; then
+    die "MuJoCo cameras require the MuJoCo backend and extension console runtime"
   fi
   if [[ -n "${TIANJI_SIM_ROBOT_IP:-}" ]]; then
     ROBOT_IP=$TIANJI_SIM_ROBOT_IP
@@ -790,6 +794,14 @@ start_container() {
     if [[ "$CAMERA_MODE" == isaac ]]; then
       environment_args+=(--env "JODELL_XINMING_SIM_CAMERA_URL=$CAMERA_URL")
     fi
+    if [[ "$CAMERA_MODE" == mujoco ]]; then
+      environment_args+=(--env "JODELL_MUJOCO_CAMERA_URL=$MUJOCO_CAMERA_URL")
+      web_command+=(
+        --capability-provider jodell.camera.stream/v1=jodell.camera.mujoco
+        --capability-provider jodell.camera.calibration/v1=jodell.camera.mujoco
+        --capability-provider jodell.camera.exposure/v1=jodell.camera.mujoco
+      )
+    fi
     if [[ -n "${TIANJI_DATA_DIR:-}" ]]; then
       environment_args+=(--env "JODELL_LEROBOT_DATASET_ROOT=$BASE_ROOT/data")
     fi
@@ -888,6 +900,10 @@ EOF
   if [[ "$CAMERA_MODE" == isaac ]]; then
     cat <<EOF
 LeRobot cameras:   $CAMERA_URL  (proxied only on the internal bridge)
+EOF
+  elif [[ "$CAMERA_MODE" == mujoco ]]; then
+    cat <<EOF
+RGBD cameras:      $MUJOCO_CAMERA_URL  (three synchronized calibrated views)
 EOF
   else
     cat <<EOF

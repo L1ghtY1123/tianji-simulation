@@ -10,6 +10,8 @@
 !marvin/**
 !scripts/
 !scripts/run_digital_twin.py
+!resources/
+!resources/**
 !assets/
 !assets/marvin_urdf/
 !assets/marvin_urdf/**

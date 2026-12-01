@@ -13,7 +13,9 @@ LABEL org.opencontainers.image.title="Tianji Marvin MuJoCo digital twin" \
 RUN apt-get update \
     && apt-get install --yes --no-install-recommends \
         libegl1 \
+        libegl-mesa0 \
         libgl1 \
+        libgl1-mesa-dri \
         libglfw3 \
         libx11-6 \
         libxcursor1 \
@@ -24,7 +26,7 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/* \
     && python -m pip install --no-cache-dir \
         "mujoco==${MUJOCO_VERSION}" \
-        "numpy==${NUMPY_VERSION}"
+        "numpy==${NUMPY_VERSION}" "Pillow>=11,<13"
 
 ARG TIANJI_MUJOCO_VERSION=dev
 LABEL org.opencontainers.image.version="${TIANJI_MUJOCO_VERSION}"
@@ -33,13 +35,11 @@ WORKDIR /opt/tianji-simulation
 COPY marvin ./marvin
 COPY scripts/run_digital_twin.py ./scripts/run_digital_twin.py
 COPY assets/marvin_urdf ./assets/marvin_urdf
-COPY --from=tianji_base extensions/models/marvin-model/resources/Marvin_M6_RAG100P_description /opt/tianji-base/extensions/models/marvin-model/resources/Marvin_M6_RAG100P_description
-COPY --from=tianji_base extensions/models/pickplace-scene/scene_runtime /opt/tianji-base/extensions/models/pickplace-scene/scene_runtime
+COPY resources ./resources
 
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
-    PYTHONPATH=/opt/tianji-base/extensions/models/pickplace-scene \
-    TIANJI_BASE_ROOT=/opt/tianji-base
+    MUJOCO_GL=egl
 
 # Controller commands arrive on 4729/udp.  State packets are sent back to the
 # SDK client's 4730/udp; no host port publishing is used by the launcher,
@@ -47,5 +47,6 @@ ENV PYTHONUNBUFFERED=1 \
 EXPOSE 4729/udp
 STOPSIGNAL SIGINT
 
-ENTRYPOINT ["python", "scripts/run_digital_twin.py", "--backend", "mujoco", "--no-camera-server"]
-CMD ["--scene", "pickplace"]
+EXPOSE 8766/tcp
+ENTRYPOINT ["python", "scripts/run_digital_twin.py", "--backend", "mujoco", "--camera-bind", "0.0.0.0"]
+CMD ["--scene", "none"]

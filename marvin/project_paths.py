@@ -1,6 +1,5 @@
-"""Resolve sibling project paths without depending on a Linux username."""
+"""Locate a reference Base checkout for offline model maintenance and SDK examples."""
 
-# ==================== SDK_CUROBO 修改开始：统一可移植项目路径模块 ====================
 from __future__ import annotations
 
 import os
@@ -36,16 +35,15 @@ def resolve_tianji_base_root(
     return candidate.expanduser().resolve()
 
 
-def resolve_pickplace_scene_root(
-    *,
-    environ: Mapping[str, str] | None = None,
-    simulation_root: Path = SIMULATION_ROOT,
-) -> Path:
-    """Return the pick-place scene owned by the selected base checkout."""
+def resolve_robot_urdf(*, environ=None, simulation_root=SIMULATION_ROOT):
+    environment = os.environ if environ is None else environ
+    configured = environment.get("TIANJI_SIM_ROBOT_URDF")
+    return (Path(configured).expanduser() if configured else
+            Path(simulation_root) / "assets/marvin_urdf/marvin_with_grippers.urdf").resolve()
 
-    base_root = resolve_tianji_base_root(
-        environ=environ,
-        simulation_root=simulation_root,
-    )
-    return base_root / "extensions" / "models" / "pickplace-scene"
-# ==================== SDK_CUROBO 修改结束 ====================
+
+def resolve_calibration(*, environ=None, simulation_root=SIMULATION_ROOT):
+    environment = os.environ if environ is None else environ
+    configured = environment.get("TIANJI_SIM_CALIBRATION")
+    return (Path(configured).expanduser() if configured else
+            Path(simulation_root) / "resources/rgbd/calibration.json").resolve()

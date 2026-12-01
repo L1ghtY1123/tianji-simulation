@@ -6,10 +6,7 @@ set -Eeuo pipefail
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
 SIM_ROOT="$(cd -- "$SCRIPT_DIR/.." && pwd -P)"
-BASE_ROOT="${TIANJI_BASE_ROOT:-$SIM_ROOT/../tianji_base}"
-PICKPLACE_SCENE_ROOT="$BASE_ROOT/extensions/models/pickplace-scene"
-MARVIN_MODEL_ROOT="$BASE_ROOT/extensions/models/marvin-model/resources/Marvin_M6_RAG100P_description"
-readonly SCRIPT_DIR SIM_ROOT BASE_ROOT PICKPLACE_SCENE_ROOT MARVIN_MODEL_ROOT
+readonly SCRIPT_DIR SIM_ROOT
 readonly NET="${TIANJI_SIM_DOCKER_NETWORK:-marvin-sim-net}"
 readonly SUBNET="${TIANJI_SIM_SUBNET:-172.30.0.0/24}"
 readonly BRIDGE_IP="${TIANJI_SIM_BRIDGE_IP:-172.30.0.1}"
@@ -17,15 +14,14 @@ readonly TWIN_IP="${TIANJI_MUJOCO_IP:-172.30.0.3}"
 # ========================================
 # MODIFICATION START: connect physics to the Web-owned Scene Capability
 # ========================================
-readonly SCENE_HOST="${TIANJI_SIM_CONSOLE_IP:-172.30.0.2}"
-readonly SCENE_PORT="${TIANJI_SCENE_PORT:-8000}"
+readonly SCENE_API_PORT="${TIANJI_SCENE_API_PORT:-8767}"
 # ========================================
 # MODIFICATION END: connect physics to the Web-owned Scene Capability
 # ========================================
 readonly CONTAINER="${TIANJI_MUJOCO_CONTAINER:-marvin-mujoco-twin}"
 VERSION="$(tr -d '[:space:]' <"$SIM_ROOT/docker/mujoco/VERSION")"
 readonly VERSION
-readonly DEFAULT_IMAGE="tianji-mujoco-twin:${VERSION}-cpu"
+readonly DEFAULT_IMAGE="tianji-simulation:0.1.0"
 readonly IMAGE="${TIANJI_MUJOCO_IMAGE:-$DEFAULT_IMAGE}"
 readonly STOP_SECONDS="${TIANJI_MUJOCO_STOP_SECONDS:-20}"
 OWNER_UID="$(id -u)"
@@ -35,7 +31,7 @@ ACTION=run
 GUI=0
 DETACH=0
 BUILD=0
-SCENE=pickplace
+SCENE=none
 GPU_MODE="${TIANJI_MUJOCO_GPU:-auto}"
 LIVE_SOURCE="${TIANJI_MUJOCO_LIVE_SOURCE:-1}"
 EXTRA_ARGS=()
@@ -56,12 +52,12 @@ die() {
 usage() {
   cat <<EOF
 Usage: $(basename "$0") [--gui|--headless] [--gpu auto|nvidia|dri|none]
-       [--scene none|pickplace] [--detach]
+       [--scene none] [--detach]
        $(basename "$0") --build [other run options]
        $(basename "$0") --build-only
        $(basename "$0") --stop
 
-Default: run the pickplace MuJoCo twin headless in the foreground, with live
+Default: run the MuJoCo twin headless in the foreground, with live
 source mounted from this checkout.  Ctrl-C is forwarded and the virtual
 controller closes UDP :4729 cleanly.
 
@@ -69,7 +65,7 @@ controller closes UDP :4729 cleanly.
   --headless             no viewer (default)
   --gpu MODE             auto, nvidia, dri, or none (default: $GPU_MODE)
                          auto prefers the NVIDIA container runtime, then DRI
-  --scene NAME           none or pickplace (default: pickplace)
+  --scene NAME           none; configure objects in Luna
   --detach               run in the background
   --build                rebuild $IMAGE before running
   --build-only           build the versioned image and exit
@@ -77,8 +73,8 @@ controller closes UDP :4729 cleanly.
   --help                 show this help
   --                     pass remaining arguments to run_digital_twin.py
 
-The twin is $TWIN_IP on the internal Docker network.  Pair it with:
-  scripts/sim_console_docker.sh --backend mujoco --with-curobo
+The twin is $TWIN_IP on the internal Docker network. Start Base separately
+by running bash start.sh in the Base checkout.
 
 Local visible development (physics keeps running after this shell returns):
   $(basename "$0") --gui --detach
@@ -91,8 +87,6 @@ image instead.
 Deployment override:
   TIANJI_MUJOCO_IMAGE=registry.example/tianji/mujoco-twin:TAG $(basename "$0")
 
-Base checkout override:
-  TIANJI_BASE_ROOT=/path/to/tianji_base
 EOF
 }
 
@@ -111,7 +105,7 @@ parse_args() {
       --build) BUILD=1; shift ;;
       --build-only) ACTION=build-only; BUILD=1; shift ;;
       --scene)
-        (($# >= 2)) || die "--scene requires none or pickplace"
+        (($# >= 2)) || die "--scene requires none"
         SCENE=$2
         shift 2
         ;;
@@ -127,8 +121,8 @@ parse_args() {
     esac
   done
   if [[ "$ACTION" == run ]]; then
-    [[ "$SCENE" == none || "$SCENE" == pickplace ]] || \
-      die "scene must be none or pickplace (got: $SCENE)"
+    [[ "$SCENE" == none ]] || \
+      die "scene must be none (got: $SCENE)"
   fi
 }
 
@@ -217,27 +211,23 @@ ensure_network() {
     die "network $NET has '$ipam', expected '$SUBNET $BRIDGE_IP'"
 }
 
-require_pickplace_scene_root() {
-  [[ -f "$PICKPLACE_SCENE_ROOT/scene_runtime/__init__.py" ]] || \
-    die "pick-place scene runtime not found at $PICKPLACE_SCENE_ROOT"
-  [[ -f "$MARVIN_MODEL_ROOT/Marvin_M6_RAG100P_relpath.urdf" ]] || \
-    die "Marvin camera model not found at $MARVIN_MODEL_ROOT"
+require_robot_model() {
+  [[ -r "$SIM_ROOT/assets/marvin_urdf/marvin_with_grippers.urdf" && -r "$SIM_ROOT/resources/rgbd/calibration.json" ]] || \
+    die "Simulation model or RGBD calibration missing in $SIM_ROOT"
 }
 
 ensure_image() {
   if ((BUILD == 1)); then
-    require_pickplace_scene_root
+    require_robot_model
     log "building $IMAGE from docker/mujoco/Dockerfile"
     docker build --file "$SIM_ROOT/docker/mujoco/Dockerfile" \
-      --build-context "tianji_base=$BASE_ROOT" \
       --build-arg "TIANJI_MUJOCO_VERSION=$VERSION" --tag "$IMAGE" "$SIM_ROOT"
   elif docker image inspect "$IMAGE" >/dev/null 2>&1; then
     log "using cached image $IMAGE"
   elif [[ "$IMAGE" == "$DEFAULT_IMAGE" ]]; then
-    require_pickplace_scene_root
+    require_robot_model
     log "local image is absent; building $IMAGE"
     docker build --file "$SIM_ROOT/docker/mujoco/Dockerfile" \
-      --build-context "tianji_base=$BASE_ROOT" \
       --build-arg "TIANJI_MUJOCO_VERSION=$VERSION" --tag "$IMAGE" "$SIM_ROOT"
   else
     log "deployment image is absent locally; pulling $IMAGE"
@@ -303,34 +293,33 @@ run_twin() {
     # getpass.getuser()(torch 等库 import 时会调)不落到 pwd.getpwuid 而失败。
     --env USER="$(id -un)"
     --env LOGNAME="$(id -un)"
-    --env "NO_PROXY=localhost,127.0.0.1,::1,$SCENE_HOST"
-    --env "no_proxy=localhost,127.0.0.1,::1,$SCENE_HOST"
+    --env "NO_PROXY=localhost,127.0.0.1,::1"
+    --env "no_proxy=localhost,127.0.0.1,::1"
   )
   # ========================================
-  # MODIFICATION START: consume canonical scene from the Web Extension
+  # MODIFICATION START: accept Luna physical scene configuration
   # ========================================
   twin_args=(
     --bind-ip 0.0.0.0
+    --camera-bind 0.0.0.0
+    --camera-port "${TIANJI_MUJOCO_CAMERA_PORT:-8766}"
     --scene "$SCENE"
-    --scene-host "$SCENE_HOST"
-    --scene-port "$SCENE_PORT"
+    --scene-bind 0.0.0.0
+    --scene-api-port "$SCENE_API_PORT"
+    --scene-data-dir /tmp/luna-scene
   )
   # ========================================
-  # MODIFICATION END: consume canonical scene from the Web Extension
+  # MODIFICATION END: accept Luna physical scene configuration
   # ========================================
 
   configure_gpu docker_args
 
   if [[ "$LIVE_SOURCE" == 1 ]]; then
-    require_pickplace_scene_root
+    require_robot_model
     docker_args+=(
       --label tianji.mujoco-twin.source=live
       --volume "$SIM_ROOT:$SIM_ROOT:ro"
-      --volume "$PICKPLACE_SCENE_ROOT:/opt/tianji-base/extensions/models/pickplace-scene:ro"
-      --volume "$MARVIN_MODEL_ROOT:/opt/tianji-base/extensions/models/marvin-model/resources/Marvin_M6_RAG100P_description:ro"
       --workdir "$SIM_ROOT"
-      --env TIANJI_BASE_ROOT=/opt/tianji-base
-      --env PYTHONPATH=/opt/tianji-base/extensions/models/pickplace-scene
     )
     log "source: live mount from $SIM_ROOT (Python edits need no rebuild)"
   else
@@ -348,6 +337,9 @@ run_twin() {
         --volume "$XAUTHORITY:/tmp/tianji-xauthority:ro")
     fi
     twin_args+=(--gui)
+  fi
+  if ((GUI == 0)); then
+    docker_args+=(--env "MUJOCO_GL=${MUJOCO_GL:-egl}")
   fi
   twin_args+=("${EXTRA_ARGS[@]}")
 

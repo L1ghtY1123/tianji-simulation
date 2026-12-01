@@ -1,88 +1,58 @@
 #!/usr/bin/env python3
-"""Refresh assets/marvin_urdf/ from the live URDF in tianji_base.
-
-The MuJoCo twin prefers the public model in the selected tianji_base checkout.
-This git-tracked portable snapshot supports standalone installations where
-that checkout is absent. Refresh it when updating the canonical robot model.
-
-    python3 scripts/sync_urdf_snapshot.py [--source /path/to/combined.urdf]
-
-Layout preserves relative and package:// references next to the URDF.
-"""
-
+"""Maintain Simulation's independent URDF and meshes against a selected Base model."""
 import argparse
 import hashlib
-import os
+from pathlib import Path
 import shutil
 import sys
 import xml.etree.ElementTree as ET
 
-REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, REPO_ROOT)
-# ==================== SDK_CUROBO 修改开始：快照源默认定位同级 tianji_base ====================
+REPO_ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(REPO_ROOT))
 from marvin.project_paths import MARVIN_MODEL_RESOURCE, resolve_tianji_base_root
-# ==================== SDK_CUROBO 修改结束 ====================
-
-SNAPSHOT_DIR = os.path.join(REPO_ROOT, "assets", "marvin_urdf")
-DEFAULT_SOURCE = str(
-    resolve_tianji_base_root() / MARVIN_MODEL_RESOURCE
-)
 
 
-def sha(path):
-    with open(path, "rb") as f:
-        return hashlib.sha256(f.read()).hexdigest()
+SNAPSHOT_DIR = REPO_ROOT / "assets/marvin_urdf"
 
 
-def copy_if_changed(src, dst):
-    """Copy src -> dst; return 'new' | 'updated' | 'unchanged'."""
-    os.makedirs(os.path.dirname(dst), exist_ok=True)
-    if not os.path.exists(dst):
-        shutil.copy2(src, dst)
-        return "new"
-    if sha(src) != sha(dst):
-        shutil.copy2(src, dst)
-        return "updated"
-    return "unchanged"
+def model_files(source):
+    yield source, SNAPSHOT_DIR / "marvin_with_grippers.urdf"
+    refs = {mesh.attrib["filename"] for mesh in ET.parse(source).iter("mesh")}
+    for ref in sorted(refs):
+        relative = Path(ref.removeprefix("package://"))
+        if relative.is_absolute() or ".." in relative.parts or not relative.parts:
+            raise ValueError(f"Invalid relative mesh path: {ref}")
+        roots = (source.parent.parent, source.parent) if ref.startswith("package://") else (source.parent,)
+        mesh = next((root / relative for root in roots if (root / relative).is_file()), None)
+        if mesh is None:
+            raise FileNotFoundError(f"Mesh {ref} referenced by {source} is missing")
+        yield mesh, SNAPSHOT_DIR / relative
+
+
+def digest(path):
+    data = path.read_bytes()
+    if path.suffix.lower() in {".urdf", ".obj", ".mtl", ".dae"}:
+        data = data.replace(b"\r\n", b"\n")
+    return hashlib.sha256(data).digest()
 
 
 def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--source", default=DEFAULT_SOURCE)
-    args = ap.parse_args()
-
-    src_urdf = os.path.abspath(args.source)
-    src_dir = os.path.dirname(src_urdf)
-    if not os.path.exists(src_urdf):
-        sys.exit(f"source URDF not found: {src_urdf}")
-
-    counts = {"new": 0, "updated": 0, "unchanged": 0}
-    root = ET.parse(src_urdf).getroot()
-    refs = sorted({m.get("filename") for m in root.iter("mesh") if m.get("filename")})
-    for ref in refs:
-        if ref.startswith("package://"):
-            rel = ref[len("package://"):]
-            search_roots = (os.path.dirname(src_dir), src_dir)
-        else:
-            rel = os.path.normpath(ref)
-            if os.path.isabs(rel) or rel == ".." or rel.startswith(".." + os.sep):
-                sys.exit(f"snapshot mesh must stay inside the source directory: {ref}")
-            search_roots = (src_dir,)
-        for base in search_roots:
-            src_mesh = os.path.join(base, rel)
-            if os.path.exists(src_mesh):
-                break
-        else:
-            sys.exit(f"mesh not found for {ref} (searched next to {src_urdf})")
-        counts[copy_if_changed(src_mesh, os.path.join(SNAPSHOT_DIR, rel))] += 1
-
-    urdf_state = copy_if_changed(src_urdf, os.path.join(SNAPSHOT_DIR, "marvin_with_grippers.urdf"))
-    print(f"snapshot at {SNAPSHOT_DIR}")
-    print(f"  urdf: {urdf_state}   meshes: {counts['new']} new, "
-          f"{counts['updated']} updated, {counts['unchanged']} unchanged ({len(refs)} referenced)")
-    if urdf_state != "unchanged" or counts["new"] or counts["updated"]:
-        print("  -> review with `git diff assets/marvin_urdf` and commit the change")
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--source", type=Path, help="Base URDF (default: the selected sibling checkout)")
+    parser.add_argument("--check", action="store_true", help="Report differences without writing files")
+    args = parser.parse_args()
+    source = (args.source or resolve_tianji_base_root() / MARVIN_MODEL_RESOURCE).resolve()
+    files = list(model_files(source))
+    differences = [(src, dst) for src, dst in files if not dst.is_file() or digest(src) != digest(dst)]
+    for src, dst in differences:
+        print(dst.relative_to(SNAPSHOT_DIR))
+        if not args.check:
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(src, dst)
+    print(f"Checked URDF and {len(files) - 1} meshes. " +
+          (f"Differences: {len(differences)}." if args.check else f"Updated: {len(differences)}."))
+    return int(args.check and bool(differences))
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

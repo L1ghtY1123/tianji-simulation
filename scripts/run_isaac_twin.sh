@@ -76,8 +76,6 @@ else
 fi
 readonly STATE_DIR
 readonly ISAAC_LOCK_FILE="$STATE_DIR/isaac-twin.lock"
-readonly ISAAC_OWNER_FILE="$STATE_DIR/isaac-twin.owner"
-readonly PROXY_OWNER_FILE="$STATE_DIR/camera-proxy.owner"
 
 command -v flock >/dev/null 2>&1 || {
   printf '[isaac-twin] error: required command not found: flock\n' >&2
@@ -101,38 +99,7 @@ if ! flock -n 8; then
   exit 1
 fi
 
-if [[ -L "$ISAAC_OWNER_FILE" || -L "$PROXY_OWNER_FILE" ]]; then
-  printf '[isaac-twin] error: refusing symlinked Isaac/proxy ownership state in %s\n' \
-    "$STATE_DIR" >&2
-  exit 1
-fi
-IFS= read -r ISAAC_OWNER_TOKEN </proc/sys/kernel/random/uuid || \
-  ISAAC_OWNER_TOKEN="$(id -u):$$:$RANDOM"
-readonly ISAAC_OWNER_TOKEN
-printf '%s\n' "$ISAAC_OWNER_TOKEN" >"$ISAAC_OWNER_FILE"
-chmod 600 "$ISAAC_OWNER_FILE"
-
 ISAAC_PID=0
-# shellcheck disable=SC2329  # invoked by EXIT trap
-cleanup_camera_proxy() {
-  local proxy_owner='' isaac_owner=''
-  # The web console remains up for inspection, but a dead Isaac process must
-  # not leave a bridge listener that looks like a live camera source.  Only
-  # stop a proxy that the console associated with this exact Isaac invocation;
-  # the watchdog handles direct/headless launches and ambiguous stale state.
-  if [[ -r "$PROXY_OWNER_FILE" ]]; then
-    IFS= read -r proxy_owner <"$PROXY_OWNER_FILE" || true
-  fi
-  if [[ "$proxy_owner" == "$ISAAC_OWNER_TOKEN" ]]; then
-    "$SCRIPT_DIR/sim_console_docker.sh" --stop-camera-proxy >/dev/null 2>&1 || true
-  fi
-  if [[ -r "$ISAAC_OWNER_FILE" ]]; then
-    IFS= read -r isaac_owner <"$ISAAC_OWNER_FILE" || true
-    if [[ "$isaac_owner" == "$ISAAC_OWNER_TOKEN" ]]; then
-      rm -f -- "$ISAAC_OWNER_FILE"
-    fi
-  fi
-}
 # shellcheck disable=SC2329  # invoked by INT/TERM traps
 forward_signal() {
   local signal=$1
@@ -141,7 +108,6 @@ forward_signal() {
   fi
 }
 
-trap cleanup_camera_proxy EXIT
 trap 'forward_signal INT' INT
 trap 'forward_signal TERM' TERM
 
