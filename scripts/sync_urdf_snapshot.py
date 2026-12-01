@@ -8,8 +8,9 @@ import sys
 import xml.etree.ElementTree as ET
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(REPO_ROOT))
-from marvin.project_paths import MARVIN_MODEL_RESOURCE, resolve_tianji_base_root
+# The offline check needs only the path helper, including on hosts without NumPy or MuJoCo.
+sys.path.insert(0, str(REPO_ROOT / "marvin"))
+from project_paths import MARVIN_MODEL_RESOURCE, resolve_tianji_base_root
 
 
 SNAPSHOT_DIR = REPO_ROOT / "assets/marvin_urdf"
