@@ -3,6 +3,7 @@ import mujoco
 
 
 def add_objects(spec, configuration, mesh_resources):
+    pads = gripper_pad_names(spec)
     mesh_names = {mesh.name for mesh in spec.meshes}
     for item in configuration['objects']:
         name = 'scene_' + item['id']
@@ -35,6 +36,32 @@ def add_objects(spec, configuration, mesh_resources):
             if shape == 'capsule': size = [x/2,(z-x)/2,0.]
             body.add_geom(name=name+'_geom', type=types[shape], size=size,
                           mass=item['mass_kg'], rgba=item['color_rgba'], **contact)
+
+        if not item['fixed']:
+            for surface in body.geoms:
+                if not (surface.contype or surface.conaffinity):
+                    continue
+                slide, twist, roll = surface.friction
+                for pad in pads:
+                    # A finite finger pad resists twisting about its contact normal.
+                    spec.add_pair(geomname1=pad, geomname2=surface.name, condim=4,
+                                  friction=[slide, slide, twist, roll, roll],
+                                  solref=surface.solref, solimp=surface.solimp)
+
+
+def gripper_pad_names(spec):
+    names = []
+    for side in ('L', 'R'):
+        for jaw in ('L', 'R'):
+            body = spec.body(f'grip{side}_Link3_{jaw}')
+            if body is None:
+                continue
+            for index, geom in enumerate(body.geoms):
+                if geom.contype or geom.conaffinity:
+                    if not geom.name:
+                        geom.name = f'{body.name}_pad_{index}'
+                    names.append(geom.name)
+    return names
 
 
 def add_mesh(spec, mesh_names, name, geometry, *, convex):
