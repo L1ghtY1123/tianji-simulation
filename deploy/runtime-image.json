@@ -1,0 +1,10 @@
+{
+  "name": "simulation",
+  "image": "tianji-simulation:0.1.0-guangyu",
+  "context": "/home/guangyu/projects/tianji-simulation",
+  "dockerfile": "docker/mujoco/Dockerfile",
+  "image_id": "sha256:51fd5e7e40dae96ff8859effae0d80e7c45be4a7ec3020fa3ad641aee1b4297c",
+  "created": "2026-11-17T15:34:33.242098131+08:00",
+  "status": "built",
+  "context_has_no_peer_checkout": true
+}

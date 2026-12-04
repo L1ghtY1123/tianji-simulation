@@ -15,3 +15,5 @@
 !assets/
 !assets/marvin_urdf/
 !assets/marvin_urdf/**
+!resources/
+!resources/**

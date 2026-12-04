@@ -7,28 +7,25 @@ Scenes:
     pickplace  one floating table + two dynamic cuboids
 """
 
-# Geometry of the optional Isaac demonstration.
-SCENES = ("none", "pickplace")
-TABLE_TOP_Z = 0.60
-TABLE_THICK = 0.04
-TABLE_CENTER = (0.50, 0.0)
-TABLE_HALF = (0.30, 0.45)
-TABLE_COLOR = (0.45, 0.30, 0.18)
-OBJECT_COLOR = (0.90, 0.52, 0.10)
-TARGET_COLOR = (0.16, 0.68, 0.42)
-CUBE_SIZE = 0.05
-CUBE_MASS = 0.08
-CUBES = [
-    ("scene_object", (0.55, 0.0, TABLE_TOP_Z + CUBE_SIZE / 2.0), OBJECT_COLOR),
-    ("scene_target", (0.55, 0.15, TABLE_TOP_Z + CUBE_SIZE / 2.0), TARGET_COLOR),
-]
-
-
-def table_boxes():
-    return [((*TABLE_CENTER, TABLE_TOP_Z - TABLE_THICK / 2), (*TABLE_HALF, TABLE_THICK / 2))]
+from .demo_scene import (
+    CUBES,
+    CUBE_MASS,
+    CUBE_SIZE,
+    OBJECT_COLOR,
+    SCENES,
+    TABLE_CENTER,
+    TABLE_COLOR,
+    TABLE_HALF,
+    TABLE_THICK,
+    TABLE_TOP_Z,
+    TARGET_COLOR,
+    table_boxes,
+)
 
 
 def _table_boxes():
+    """Keep the existing simulation helper name over the shared geometry."""
+
     return table_boxes()
 
 

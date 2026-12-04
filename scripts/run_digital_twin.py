@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# ==================== SDK_CUROBO 修改开始：MuJoCo/cuRobo 使用当前 Conda Python ====================
 """Digital twin: a simulated Marvin driven by the UNMODIFIED vendor control stack.
 
 Starts a physics backend (Isaac Sim or MuJoCo) plus a virtual Marvin controller
@@ -12,7 +11,7 @@ would to the real robot at 192.168.1.190.
     $ISAACSIM_PYTHON_EXE scripts/run_digital_twin.py [--gui]
 
     # MuJoCo backend (activate an environment containing MuJoCo):
-    conda activate curobo-mujoco
+    # Activate your environment containing mujoco and numpy
     python scripts/run_digital_twin.py --backend mujoco [--gui]
 
 Then from any client on this machine/LAN (SDK completely unmodified):
@@ -22,7 +21,6 @@ Note: the SDK's concise Connect() rejects 127.0.0.1 — use the host's LAN IP,
 or add the real robot IP to a dummy interface to run scripts 100%% untouched:
     sudo ip link add marvin0 type dummy && sudo ip addr add 192.168.1.190/32 dev marvin0 && sudo ip link set marvin0 up
 """
-# ==================== SDK_CUROBO 修改结束 ====================
 
 import argparse
 import logging
@@ -39,13 +37,10 @@ parser.add_argument("--backend", choices=["isaacsim", "isaac", "mujoco"], defaul
                     help="physics backend (isaacsim needs $ISAACSIM_PYTHON_EXE; "
                          "mujoco needs `pip install mujoco`)")
 parser.add_argument("--gui", action="store_true")
+parser.add_argument("--usd", default=None, help="[isaacsim] robot USD path")
 parser.add_argument("--controller-version", type=int, choices=(100343, 100343007),
                     help="controller version register (default: match the SDK command framing)")
-parser.add_argument("--usd", default=None, help="[isaacsim] robot USD path")
 parser.add_argument("--urdf", default=None, help="[mujoco] robot URDF path (default: bundled Marvin model)")
-# ========================================
-# MODIFICATION START: describe the single-object editable scene
-# ========================================
 parser.add_argument(
     "--scene",
     choices=["none", "pickplace"],
@@ -127,15 +122,13 @@ def banner(backend):
 # MODIFICATION START: own MuJoCo scene synchronization lifecycle
 # ========================================
 def main_mujoco():
-    # ==================== SDK_CUROBO 修改开始：缺少 MuJoCo 时给出 Conda 环境指引 ====================
     try:
         import mujoco  # noqa: F401
     except ImportError:
         sys.exit(
             "mujoco backend is missing from the active Conda environment; "
-            "activate curobo-mujoco and install mujoco/numpy there"
+            "activate an environment with mujoco and numpy installed"
         )
-    # ==================== SDK_CUROBO 修改结束 ====================
     from marvin.twin.controller import VirtualMarvinController
     from marvin.twin.mailbox import PhysicsMailbox
     from marvin.twin.mujoco_bridge import (

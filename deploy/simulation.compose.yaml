@@ -5,7 +5,9 @@ services:
     image: ${TIANJI_MUJOCO_IMAGE:-tianji-simulation:0.1.0}
     pull_policy: never
     container_name: tianji-simulation-${TIANJI_SIM_INSTANCE:-default}
-    cpus: 3
+    # The Marvin upload handshake needs timely CPU service even under rendering or polling load.
+    cpu_period: 10000
+    cpu_quota: 30000
     gpus: all
     init: true
     restart: unless-stopped

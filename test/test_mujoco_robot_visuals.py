@@ -1,6 +1,5 @@
-"""Keep the authored mesh surfaces and Web display colors in MuJoCo."""
+"""Preserve authored contact geometry while separating simulation/display colors."""
 
-import importlib
 from pathlib import Path
 import struct
 import xml.etree.ElementTree as ET
@@ -8,7 +7,6 @@ import xml.etree.ElementTree as ET
 import mujoco
 import numpy as np
 
-from marvin.project_paths import resolve_tianji_base_root
 from marvin.twin.mujoco_bridge import DEFAULT_URDF, build_marvin_runtime
 
 
@@ -35,37 +33,19 @@ def test_all_gripper_obj_faces_survive_compile_and_recompile():
             assert len(visible) == 1, path.name
             assert model.geom_contype[visible[0]] == 0
             assert model.geom_conaffinity[visible[0]] == 0
-    # The base housing still uses its authored contact box, not visual triangles.
+    # The current public model authors the base housing as an STL contact mesh.
     for side in ("L", "R"):
-        body_id = runtime.model.body(f"Link7_{side}").id
-        boxes = np.flatnonzero(
+        body_id = runtime.model.body(f"grip{side}_Base").id
+        contacts = np.flatnonzero(
             (runtime.model.geom_bodyid == body_id)
-            & (runtime.model.geom_type == mujoco.mjtGeom.mjGEOM_BOX)
+            & (runtime.model.geom_contype != 0)
         )
-        assert len(boxes) == 1
-        assert runtime.model.geom_contype[boxes[0]] == 1
-        np.testing.assert_allclose(runtime.model.geom_size[boxes[0]], [.038, .046, .049])
+        assert len(contacts) == 1
+        assert runtime.model.geom_type[contacts[0]] == mujoco.mjtGeom.mjGEOM_MESH
+        assert runtime.model.mesh(runtime.model.geom_dataid[contacts[0]]).name == 'rag100_Base_no_cable__collision'
 
 
-def test_arm_and_camera_colors_match_public_web_geometry(monkeypatch):
-    extension = resolve_tianji_base_root() / "extensions/models/marvin-model"
-    monkeypatch.syspath_prepend(str(extension))
-    scene_class = importlib.import_module("model_scene").MarvinUrdfScene
-    scene = scene_class(Path(DEFAULT_URDF), lambda name: Path(DEFAULT_URDF).parent / name)
-    blob = scene.geometry_blob()
-    assert blob[:4] == b"MV3D"
-    colors = {}
-    offset = 8
-    for _ in range(struct.unpack_from("<I", blob, 4)[0]):
-        name_size = struct.unpack_from("<H", blob, offset)[0]
-        offset += 2
-        name = blob[offset:offset + name_size].decode()
-        offset += name_size
-        colors[name], vertices = struct.unpack_from("<II", blob, offset)
-        offset += 8 + vertices * 12
-        triangles = struct.unpack_from("<I", blob, offset)[0]
-        offset += 4 + triangles * 12
-
+def test_simulation_uses_neutral_materials():
     model = build_marvin_runtime().model
     root = ET.parse(DEFAULT_URDF).getroot()
     for link in root.findall("link"):
@@ -78,10 +58,10 @@ def test_arm_and_camera_colors_match_public_web_geometry(monkeypatch):
             if not (name.startswith("Link") and name[4:5].isdigit()) and "WristCam" not in filename.name:
                 continue
             node = name if index == 0 else f"{name}:{index + 1}"
-            color = colors[node]
-            expected = [(color >> shift & 255) / 255 for shift in (16, 8, 0)]
+            expected = [0., 0., 0.] if 'WristCam' in filename.name else [216 / 255] * 3
             ids = np.flatnonzero(
                 (model.geom_dataid == model.mesh(filename.stem).id)
+                & (model.geom_bodyid == model.body(name).id)
                 & (model.geom_group < 3)
             )
             assert len(ids) == 1

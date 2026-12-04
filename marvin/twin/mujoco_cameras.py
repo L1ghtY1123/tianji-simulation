@@ -91,6 +91,7 @@ class RGBDRenderer:
         # selects a subpixel sample and biases slanted surfaces (see plane test).
         self.model.vis.quality.offsamples = 0
         self.renderers = {}
+        self.overview = None
         self.options = mujoco.MjvOption()
         self.options.geomgroup[3] = 0
 
@@ -125,6 +126,18 @@ class RGBDRenderer:
                             'serial_number': camera['serial_number']}
         return frames
 
+    def overview_jpeg(self, data):
+        if self.overview is None:
+            self.model.vis.global_.offwidth = max(960, self.model.vis.global_.offwidth)
+            self.model.vis.global_.offheight = max(540, self.model.vis.global_.offheight)
+            self.overview = mujoco.Renderer(self.model, height=540, width=960)
+            self.overview_camera = mujoco.MjvCamera()
+            configure_overview(self.overview_camera)
+        self.overview.update_scene(data, camera=self.overview_camera, scene_option=self.options)
+        output = io.BytesIO()
+        Image.fromarray(self.overview.render()).save(output, format='JPEG', quality=88)
+        return output.getvalue()
+
     def capture_overview(self, data):
         intrinsic = self.calibration['cameras']['head']['intrinsics']
         renderer = self.renderers[intrinsic['height'], intrinsic['width']]
@@ -138,6 +151,8 @@ class RGBDRenderer:
         for renderer in self.renderers.values():
             renderer.close()
         self.renderers.clear()
+        if self.overview is not None:
+            self.overview.close()
 
 
 class MujocoCameraServer:
@@ -154,6 +169,8 @@ class MujocoCameraServer:
         self._pending = self._latest = None
         self._recording_views = None
         self._recording_until = 0.
+        self._overview_until = 0.
+        self._overview_frame = None
         self._closed = False
         self._error = 'waiting_for_first_frame'
         self._source_model = self._render_model = None
@@ -165,6 +182,27 @@ class MujocoCameraServer:
         class Handler(BaseHTTPRequestHandler):
             def do_GET(self):
                 scene = None if owner.scene_status is None else owner.scene_status()
+                if self.path == '/v1/overview.jpg':
+                    with owner._condition:
+                        owner._overview_until = time.monotonic() + 2.
+                        frame = owner._overview_frame
+                        fresh = frame and 0 <= time.monotonic() - frame[0] < 1.
+                        if scene and (not scene['ready'] or not frame or frame[1] != scene['config_revision']):
+                            fresh = False
+                    if not fresh:
+                        self.send_error(503, 'Waiting for a fresh MuJoCo overview')
+                        return
+                    _, _, sequence, sim_time, jpeg = frame
+                    self.send_response(200)
+                    self.send_header('Content-Type', 'image/jpeg')
+                    self.send_header('Content-Length', str(len(jpeg)))
+                    self.send_header('Cache-Control', 'no-store')
+                    self.send_header('X-Mujoco-Instance', owner.instance_id)
+                    self.send_header('X-Mujoco-Sequence', str(sequence))
+                    self.send_header('X-Mujoco-Time', str(sim_time))
+                    self.end_headers()
+                    self.wfile.write(jpeg)
+                    return
                 with owner._condition:
                     if self.path == '/v1/health':
                         body = {'ok': owner._latest is not None, 'source': 'mujoco', 'error': owner._error,
@@ -217,7 +255,7 @@ class MujocoCameraServer:
             self._scene_revision = scene_revision
             self._render_model = copy(model)
             with self._condition:
-                self._latest = self._recording_views = None
+                self._latest = self._overview_frame = self._recording_views = None
         frozen = mujoco.MjData(self._render_model)
         mujoco.mj_copyData(frozen, self._render_model, data)
         stamp = time.monotonic_ns() // 1000
@@ -273,6 +311,15 @@ class MujocoCameraServer:
                         if model is self._render_model and revision == self._scene_revision:
                             self._latest, self._error = body, ''
                             self._recording_views = recording
+                    if time.monotonic() < self._overview_until:
+                        try:
+                            jpeg = renderer.overview_jpeg(data)
+                        except Exception:
+                            jpeg = None
+                        with self._condition:
+                            if model is self._render_model and revision == self._scene_revision:
+                                self._overview_frame = ((stamp / 1e6, configuration_revision, self._sequence,
+                                                         float(data.time), jpeg) if jpeg else None)
                 except Exception as error:
                     with self._condition:
                         self._latest, self._error = None, str(error)

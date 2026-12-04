@@ -1,0 +1,7 @@
+{
+  "urdf_sha256": "0868ff1ff658ddd1aa668a9dec8aa057ef6dc19a3a2a91fc31e0f787c5e6f8d1",
+  "calibration_sha256": "7bcb9f9e3d954ea4787a9018c250b2c75c2f52f7c46f7c010ed0db0aad52a5ae",
+  "scene_config_sha256": "674f3800be680f5d2d8a122fad78070a34b545f93767922fc625504c0536b258",
+  "ownership": "Simulation-owned snapshot; updates require explicit import",
+  "demo_scene_sha256": "d1742536c4873b5fc52746aea2a1c9c8ba201a54e4827096a0f69eb929601455"
+}

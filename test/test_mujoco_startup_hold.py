@@ -32,13 +32,13 @@ class RecordingPhysicsMailbox(PhysicsMailbox):
 
 
 class MujocoStartupHoldTests(unittest.TestCase):
-    def test_holds_source_default_horizontal_pose_before_first_joint_command(self):
+    def test_starts_and_holds_observe_before_first_joint_command(self):
         model, act_ids = build_marvin_model(
-            scene="pickplace",
+            scene="none",
             control_hz=1000.0,
         )
         initial_data = mujoco.MjData(model)
-        expected_startup_pose_deg = np.asarray(
+        model_reference_pose_deg = np.asarray(
             [
                 [
                     np.degrees(
@@ -52,11 +52,15 @@ class MujocoStartupHoldTests(unittest.TestCase):
             ]
         )
         np.testing.assert_allclose(
-            expected_startup_pose_deg,
+            model_reference_pose_deg,
             np.zeros((2, 7), dtype=float),
             atol=1e-9,
         )
         mailbox = RecordingPhysicsMailbox()
+        expected_startup_pose_deg = np.asarray([
+            [-30.116, 55.982, 21.322, -109.932, 14.629, -29.333, -60.589],
+            [30.1164, 55.9825, -21.3251, -109.9317, -14.6296, -29.333, 60.5892],
+        ])
 
         run_twin_sim_mujoco(
             model,

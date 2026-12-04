@@ -1,0 +1,49 @@
+# Standalone Simulation instance. Start Base and Luna separately in their repos.
+name: tianji-simulation-guangyu
+services:
+  simulation:
+    image: tianji-simulation:0.1.0-guangyu
+    pull_policy: never
+    container_name: tianji-simulation-guangyu
+    # The Marvin upload handshake needs timely CPU service even under rendering or polling load.
+    cpu_period: 10000
+    cpu_quota: 30000
+    gpus: all
+    init: true
+    restart: unless-stopped
+    working_dir: /opt/simulation
+    volumes:
+      - ../:/opt/simulation:ro
+      - simulation-state:/var/lib/tianji-simulation
+      - /tmp/.X11-unix:/tmp/.X11-unix:ro
+      - ${HOME}/.cache/tianji-simulation/guangyu.Xauthority:/tmp/tianji-xauthority:ro
+    environment:
+      PYTHONDONTWRITEBYTECODE: '1'
+      MUJOCO_GL: egl
+      DISPLAY: ${DISPLAY:-:11}
+      XAUTHORITY: /tmp/tianji-xauthority
+      OMP_NUM_THREADS: '1'
+      OPENBLAS_NUM_THREADS: '1'
+      LP_NUM_THREADS: '1'
+      NVIDIA_DRIVER_CAPABILITIES: graphics,utility,compute,display
+    entrypoint: [python, scripts/run_digital_twin.py, --backend, mujoco]
+    command: [--scene, none, --bind-ip, 0.0.0.0, --scene-bind, 0.0.0.0,
+              --scene-api-port, '8767', --scene-data-dir, /var/lib/tianji-simulation,
+              --camera-bind, 0.0.0.0, --camera-port, '8766',
+              --camera-fps, '10', --quiet, --gui]
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8767/v1/health',timeout=3); urllib.request.urlopen('http://127.0.0.1:8766/v1/health',timeout=3)"]
+      interval: 5s
+      timeout: 10s
+      start_period: 30s
+      retries: 12
+    networks:
+      simulation:
+        ipv4_address: 172.29.79.3
+networks:
+  simulation:
+    name: luna-base-sim-guangyu
+    external: true
+volumes:
+  simulation-state:
+    name: luna-base-simulation-guangyu_simulation-state

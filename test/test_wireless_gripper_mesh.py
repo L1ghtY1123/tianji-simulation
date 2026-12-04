@@ -21,9 +21,8 @@ class WirelessGripperMeshTests(unittest.TestCase):
             link_name = f"grip{side}_Base"
             link = root.find(f"./link[@name='{link_name}']")
             self.assertIsNotNone(link)
-            self.assertEqual(f"grip{side}_Base_no_cable.obj", _mesh_name(link, "visual"))
-            self.assertIsNone(link.find("collision/geometry/mesh"))
-            self.assertEqual("0.076 0.092 0.098", link.find("collision/geometry/box").get("size"))
+            self.assertEqual("rag100_Base_no_cable.obj", _mesh_name(link, "visual"))
+            self.assertEqual("rag100_Base_no_cable.stl", _mesh_name(link, "collision"))
             mesh = link.find("visual/geometry/mesh")
             self.assertTrue((URDF_PATH.parent / mesh.get("filename")).is_file())
 
