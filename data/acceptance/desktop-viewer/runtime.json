@@ -1,0 +1,15 @@
+{
+  "camera_ok": true,
+  "cameras": [
+    "right_wrist",
+    "left_wrist",
+    "head"
+  ],
+  "configuration_revision": 10,
+  "frame_advancement": 49,
+  "elapsed_s": 4.995963,
+  "simulation_elapsed_s": 4.998000000023865,
+  "cpu_limit": 3,
+  "viewer_render_threads": 1,
+  "realtime_factor": 1.0004077292053333
+}

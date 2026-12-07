@@ -36,8 +36,8 @@ def joint_pd_torque(
     velocity_gain = _joint_vector("kd", kd)
     limits = _joint_vector("torque_limit", torque_limit)
 
-    if np.any(position_gain <= 0.0):
-        raise ValueError("kp must be positive")
+    if np.any(position_gain < 0.0):
+        raise ValueError("kp must be non-negative")
     if np.any(velocity_gain < 0.0):
         raise ValueError("kd must be non-negative")
     if np.any(limits <= 0.0):

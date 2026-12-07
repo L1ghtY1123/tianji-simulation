@@ -81,4 +81,33 @@ class SceneChecks(unittest.TestCase):
             self.assertEqual(SceneState(Path(folder)).snapshot()['configuration'],cfg)
 
 
+    def test_fixed_environment_fixtures_are_removed_once_from_editable_layouts(self):
+        fixed_ids = ('table_left', 'table_right')
+        board, explicit_copy = item('table_main'), item('table_left_1')
+        expected = dict(schema_version=1, objects=[board, explicit_copy])
+        recipe = dict(schema_version=1, objects=[board, item('table_left'), item('table_right'), explicit_copy])
+        with tempfile.TemporaryDirectory() as folder:
+            fresh = SceneState(folder, lambda _: recipe, environment_object_ids=fixed_ids)
+            self.assertEqual(fresh.config_revision, 1)
+            self.assertEqual(fresh.consume_configuration()['configuration'], expected)
+
+            previous = SceneState(folder)
+            previous.replace_configuration(recipe, expected_revision=1)
+            previous.publish_physics({'applied_revision': 2})
+            migrated = SceneState(folder, environment_object_ids=fixed_ids)
+            self.assertEqual(migrated.config_revision, 3)
+            self.assertEqual(migrated.consume_configuration()['configuration'], expected)
+            with self.assertRaisesRegex(ValueError, 'revision conflict'):
+                migrated.replace_configuration(recipe, expected_revision=2)
+            with self.assertRaisesRegex(ValueError, 'fixed environment'):
+                migrated.replace_configuration(recipe, expected_revision=3)
+            self.assertEqual(migrated.config_revision, 3)
+            self.assertIsNone(migrated.consume_configuration())
+
+            migrated.publish_physics({'applied_revision': 3})
+            reopened = SceneState(folder, environment_object_ids=fixed_ids)
+            self.assertEqual(reopened.config_revision, 3)
+            self.assertEqual(reopened.snapshot()['configuration'], expected)
+
+
 if __name__=='__main__': unittest.main()

@@ -1,21 +1,14 @@
-"""Calibrated atomic RGBD for Base; no controller or task-policy operations."""
-import base64
+"""MuJoCo rendering for the Base RGBD transport."""
 from copy import copy
-import hashlib
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import io
-import json
-from pathlib import Path
-import platform
 import threading
 import time
-from uuid import uuid4
 
 import mujoco
 import numpy as np
 from PIL import Image
 
-from ..project_paths import resolve_calibration
+from .rgbd_server import RGBDServer, encode_image, load_calibration
 
 
 OPTICAL_TO_RENDER = np.diag([1., -1., -1.])
@@ -34,21 +27,6 @@ def configure_lighting(spec):
     spec.visual.headlight.ambient = [.65, .65, .65]
     spec.visual.headlight.diffuse = [.35, .35, .35]
     spec.visual.headlight.specular = [.05, .05, .05]
-
-
-def clock_domain_id():
-    path = Path('/proc/sys/kernel/random/boot_id')
-    return path.read_text().strip() if path.is_file() else platform.node()
-
-
-def load_calibration(path=None):
-    path = Path(path) if path else resolve_calibration()
-    value = json.loads(path.read_text(encoding='utf-8-sig'))
-    if set(value.get('cameras', {})) != {'head', 'left_wrist', 'right_wrist'}:
-        raise ValueError('Camera calibration requires three explicit roles')
-    value['revision'] = hashlib.sha256(json.dumps(value, sort_keys=True, separators=(',', ':'),
-                                                 allow_nan=False).encode()).hexdigest()
-    return value
 
 
 def install_cameras(spec, calibration):
@@ -76,12 +54,6 @@ def install_cameras(spec, calibration):
                                            height / 2 - intrinsic['cy'] - .5], ipd=0)
         spec.visual.global_.offwidth = max(spec.visual.global_.offwidth, width)
         spec.visual.global_.offheight = max(spec.visual.global_.offheight, height)
-
-
-def encode_image(array, format):
-    output = io.BytesIO()
-    Image.fromarray(array).save(output, format=format, **({'quality': 95} if format == 'JPEG' else {}))
-    return base64.b64encode(output.getvalue()).decode('ascii')
 
 
 class RGBDRenderer:
@@ -155,95 +127,15 @@ class RGBDRenderer:
             self.overview.close()
 
 
-class MujocoCameraServer:
-    """Latest-only physics snapshots, one GL owner, cached read-only HTTP."""
-    def __init__(self, calibration, *, bind='127.0.0.1', port=8766, fps=10, scene_status=None):
-        if not 1 <= fps <= 30:
-            raise ValueError('RGBD fps must be within 1..30')
-        self.calibration = calibration
-        self.instance_id = uuid4().hex
-        self.clock_domain = clock_domain_id()
-        self.interval = 1. / fps
-        self._next_capture = 0.
-        self._condition = threading.Condition()
-        self._pending = self._latest = None
-        self._recording_views = None
-        self._recording_until = 0.
-        self._overview_until = 0.
-        self._overview_frame = None
-        self._closed = False
-        self._error = 'waiting_for_first_frame'
-        self._source_model = self._render_model = None
-        self._scene_revision = None
-        self._sequence = 0
-        self.scene_status = scene_status
-        owner = self
-
-        class Handler(BaseHTTPRequestHandler):
-            def do_GET(self):
-                scene = None if owner.scene_status is None else owner.scene_status()
-                if self.path == '/v1/overview.jpg':
-                    with owner._condition:
-                        owner._overview_until = time.monotonic() + 2.
-                        frame = owner._overview_frame
-                        fresh = frame and 0 <= time.monotonic() - frame[0] < 1.
-                        if scene and (not scene['ready'] or not frame or frame[1] != scene['config_revision']):
-                            fresh = False
-                    if not fresh:
-                        self.send_error(503, 'Waiting for a fresh MuJoCo overview')
-                        return
-                    _, _, sequence, sim_time, jpeg = frame
-                    self.send_response(200)
-                    self.send_header('Content-Type', 'image/jpeg')
-                    self.send_header('Content-Length', str(len(jpeg)))
-                    self.send_header('Cache-Control', 'no-store')
-                    self.send_header('X-Mujoco-Instance', owner.instance_id)
-                    self.send_header('X-Mujoco-Sequence', str(sequence))
-                    self.send_header('X-Mujoco-Time', str(sim_time))
-                    self.end_headers()
-                    self.wfile.write(jpeg)
-                    return
-                with owner._condition:
-                    if self.path == '/v1/health':
-                        body = {'ok': owner._latest is not None, 'source': 'mujoco', 'error': owner._error,
-                                'simulation_instance_id': owner.instance_id, 'clock_domain_id': owner.clock_domain}
-                    elif self.path == '/v1/calibration':
-                        body = {'ok': True, **owner.calibration}
-                    elif self.path == '/v1/recording-views':
-                        now = time.monotonic()
-                        if now >= owner._recording_until:
-                            owner._recording_views = None
-                        owner._recording_until = now + 2.
-                        body = owner._recording_views or {'ok': False, 'error': 'waiting_for_recording_views'}
-                    elif self.path == '/v1/frames':
-                        body = owner._latest or {'ok': False, 'error': owner._error}
-                    else:
-                        self.send_error(404)
-                        return
-                    if scene is not None and self.path != '/v1/calibration':
-                        source = body if self.path == '/v1/recording-views' else (owner._latest or {})
-                        revision = source.get('configuration_revision')
-                        if not scene['ready'] or revision != scene['config_revision']:
-                            body = {'ok':False, 'error':'scene_revision_not_rendered'}
-                encoded = json.dumps(body, separators=(',', ':'), allow_nan=False).encode()
-                self.send_response(200 if body['ok'] else 503)
-                self.send_header('Content-Type', 'application/json')
-                self.send_header('Content-Length', str(len(encoded)))
-                self.send_header('Cache-Control', 'no-store')
-                self.end_headers()
-                self.wfile.write(encoded)
-
-            def log_message(self, *args):
-                pass
-
-        self._http = ThreadingHTTPServer((bind, port), Handler)
+class MujocoCameraServer(RGBDServer):
+    def __init__(self, calibration, **options):
+        super().__init__(calibration, source='mujoco', **options)
+        self._pending = self._source_model = self._render_model = self._scene_revision = None
         self._worker = threading.Thread(target=self._render, name='mujoco-rgbd', daemon=True)
-        self._http_worker = threading.Thread(target=self._http.serve_forever, name='mujoco-rgbd-http', daemon=True)
 
     def start(self):
         self._worker.start()
-        self._http_worker.start()
-        return self
+        return super().start()
 
     def offer(self, model, data, scene_revision, *, configuration_revision=None):
         now = time.monotonic()
@@ -288,29 +180,19 @@ class MujocoCameraServer:
                             grip = model.joint('grip' + side + '_finger_joint')
                             arms[arm] = {'joints_deg': np.degrees(q).tolist(),
                                          'gripper_position_rad': float(data.qpos[grip.qposadr[0]])}
-                    self._sequence += 1
-                    body = {'ok': True, 'version': 1, 'source': 'mujoco',
-                            'simulation_instance_id': self.instance_id,
-                            'frame_set_id': self.instance_id + ':' + str(self._sequence),
-                            'sequence': self._sequence, 'capture_us': stamp, 'simulation_time_s': float(data.time),
-                            'clock_domain_id': self.clock_domain, 'scene_revision': revision,
-                            'configuration_revision': configuration_revision,
-                            'calibration_revision': self.calibration['revision'], 'arms': arms, 'cameras': frames}
+                    body = self.frame_packet(frames, arms, stamp, data.time, revision, configuration_revision)
                     recording = None
                     if record:
                         try:
-                            views = {role: frame['rgb_jpeg_b64'] for role, frame in frames.items()}
-                            views['overview'] = renderer.capture_overview(data)
-                            recording = {'ok': True, 'views': views, 'sequence': self._sequence,
-                                         'capture_us': stamp, 'clock_domain_id': self.clock_domain,
-                                         'simulation_instance_id': self.instance_id,
-                                         'configuration_revision': configuration_revision}
+                            recording = self.recording_packet(frames, renderer.capture_overview(data), stamp,
+                                                              configuration_revision)
                         except Exception as error:
                             recording = {'ok': False, 'error': str(error)}
                     with self._condition:
                         if model is self._render_model and revision == self._scene_revision:
                             self._latest, self._error = body, ''
-                            self._recording_views = recording
+                            self.publish_recording(recording)
+                            self._condition.notify_all()
                     if time.monotonic() < self._overview_until:
                         try:
                             jpeg = renderer.overview_jpeg(data)
@@ -329,12 +211,7 @@ class MujocoCameraServer:
                 renderer.close()
 
     def close(self):
-        with self._condition:
-            self._closed = True
-            self._condition.notify_all()
-        self._http.shutdown()
-        self._http.server_close()
-        self._http_worker.join(timeout=3)
+        super().close()
         self._worker.join(timeout=10)
         if self._worker.is_alive():
             raise RuntimeError('RGBD renderer did not stop')

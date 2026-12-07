@@ -123,7 +123,7 @@ def parse_command_frame_legacy(buf):
     pos = 3
     for _ in range(count):
         if pos >= len(buf):
-            break
+            return None
         ins = buf[pos]
         base = ins - 100 if ins >= 200 else ins
         if ins == CMD_CFG_OPERATION:
@@ -140,13 +140,13 @@ def parse_command_frame_legacy(buf):
                 rest = len(buf) - pos - 1
                 size = 4 + ((rest - 4) // 28) * 28
         else:
-            return cells                    # unknown ins: cannot resync without sizes
+            return None
         payload = bytes(buf[pos + 1:pos + 1 + size])
-        if len(payload) != size:
-            break
+        if size < 0 or len(payload) != size:
+            return None
         cells.append((ins, payload))
         pos += 1 + size
-    return cells
+    return cells if pos == len(buf) else None
 
 
 def parse_command_frame(buf):
@@ -162,7 +162,7 @@ def parse_command_frame(buf):
     if sum(buf[0:6]) % 256 != 0:          # head crc: bytes 0..4 + (256-sum)
         return None
     data_len = buf[3] + 256 * buf[4]
-    if 7 + data_len > len(buf):
+    if 7 + data_len != len(buf):
         return None
     if sum(buf[7:7 + data_len]) % 256 != buf[6]:   # frame data crc (plain sum)
         return None
@@ -177,16 +177,16 @@ def parse_command_frame(buf):
             pos += 1
             continue
         if pos + 5 > end:
-            break
+            return None
         size = buf[pos + 1] * 256 + buf[pos + 2]
         if (buf[pos] + buf[pos + 1] + buf[pos + 2] + buf[pos + 3]) % 256 != 0:
-            break                                          # cell header crc
+            return None
         payload = bytes(buf[pos + 5:pos + 5 + size])
         if len(payload) != size or (sum(payload) + buf[pos + 4]) % 256 != 0:
-            break                                          # cell data crc
+            return None
         cells.append((ins, payload))
         pos += 5 + size
-    return cells
+    return cells if len(cells) == buf[2] else None
 
 
 def parse_cfg_operation(payload):

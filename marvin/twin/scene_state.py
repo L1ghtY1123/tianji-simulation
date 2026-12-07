@@ -11,21 +11,33 @@ from ..scene_config import validate_configuration
 
 
 class SceneState:
-    def __init__(self, root):
+    def __init__(self, root, initial_configuration=None, *, environment_object_ids=()):
         self.root = Path(root)
         self.assets = MeshAssetStore(self.root/'meshes')
         self.instance_id = str(uuid4())
         self._lock = threading.RLock()
+        self._environment_object_ids = frozenset(environment_object_ids)
         path = self.root/'scene.json'
-        stored = json.loads(path.read_bytes()) if path.exists() else {
-            'config_revision': 1, 'configuration': {'schema_version': 1, 'objects': []}}
+        persisted = path.is_file()
+        if persisted:
+            stored = json.loads(path.read_bytes())
+        else:
+            configuration = initial_configuration(self.assets) if initial_configuration else {'schema_version': 1, 'objects': []}
+            stored = {'config_revision': 1, 'configuration': configuration}
         self.configuration = validate_configuration(stored['configuration'])
         self.config_revision = stored['config_revision']
         if type(self.config_revision) is not int or self.config_revision < 1:
             raise ValueError('invalid persisted scene revision')
         self.applied_revision = 0
         self._last_physics_time = 0.
-        self._persisted_revision = self.config_revision if path.exists() else 0
+        self._persisted_revision = self.config_revision if persisted else 0
+        if self._environment_object_ids:
+            objects = self.configuration['objects']
+            editable = [obj for obj in objects if obj['id'] not in self._environment_object_ids]
+            self.configuration['objects'] = editable
+            if persisted and len(editable) != len(objects):
+                # Outstanding edits to the old fixture list must reload before applying.
+                self.config_revision += 1
         self._last_persist_attempt = 0.
         self._apply_error = None
         self._pending = self._request_snapshot()
@@ -56,6 +68,9 @@ class SceneState:
         with self._lock:
             if type(expected_revision) is not int or expected_revision != self.config_revision:
                 raise ValueError('scene revision conflict; reload before editing')
+            for obj in normalized['objects']:
+                if obj['id'] in self._environment_object_ids:
+                    raise ValueError(f"scene object {obj['id']} belongs to the fixed environment")
             old_configuration, old_revision = self.configuration, self.config_revision
             self.configuration, self.config_revision = normalized, self.config_revision+1
             try:

@@ -1,20 +1,22 @@
 """Private Simulation administration endpoint; no dependency on a running Base."""
 import json
 from contextlib import nullcontext
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import ThreadingHTTPServer
 import threading
 
+from .base_peer import BaseRequestHandler
 from .scene_state import SceneState
 
 MAX_BODY_BYTES = 32*1024*1024
 
 
 class SceneServer:
-    def __init__(self, root, *, bind='127.0.0.1', port=8767, edit_guard=nullcontext):
-        self.state = SceneState(root)
+    def __init__(self, root, *, bind='127.0.0.1', port=8767, edit_guard=nullcontext,
+                 initial_configuration=None, environment_object_ids=()):
+        self.state = SceneState(root, initial_configuration, environment_object_ids=environment_object_ids)
         state = self.state
 
-        class Handler(BaseHTTPRequestHandler):
+        class Handler(BaseRequestHandler):
             def log_message(self, *args):
                 pass
 

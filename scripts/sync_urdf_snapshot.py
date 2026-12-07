@@ -1,18 +1,14 @@
 #!/usr/bin/env python3
-"""Maintain Simulation's independent URDF and meshes against a selected Base model."""
+"""Maintain the simulator-owned URDF and meshes offline."""
 import argparse
 import hashlib
+import os
 from pathlib import Path
 import shutil
 import sys
 import xml.etree.ElementTree as ET
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-# The offline check needs only the path helper, including on hosts without NumPy or MuJoCo.
-sys.path.insert(0, str(REPO_ROOT / "marvin"))
-from project_paths import MARVIN_MODEL_RESOURCE, resolve_tianji_base_root
-
-
 SNAPSHOT_DIR = REPO_ROOT / "assets/marvin_urdf"
 
 
@@ -39,10 +35,15 @@ def digest(path):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--source", type=Path, help="Base URDF (default: the selected sibling checkout)")
+    parser.add_argument("--source", type=Path, help="Source URDF file (default: the selected reference Base checkout)")
     parser.add_argument("--check", action="store_true", help="Report differences without writing files")
     args = parser.parse_args()
-    source = (args.source or resolve_tianji_base_root() / MARVIN_MODEL_RESOURCE).resolve()
+    source = args.source
+    if source is None:
+        base = Path(os.environ.get("TIANJI_BASE_ROOT") or REPO_ROOT.parent / "tianji_base")
+        source = (base / "extensions/models/marvin-model/resources"
+                  / "Marvin_M6_RAG100P_description/Marvin_M6_RAG100P_relpath.urdf")
+    source = source.expanduser().resolve()
     files = list(model_files(source))
     differences = [(src, dst) for src, dst in files if not dst.is_file() or digest(src) != digest(dst)]
     for src, dst in differences:

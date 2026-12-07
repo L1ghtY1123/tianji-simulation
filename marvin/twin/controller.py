@@ -27,6 +27,7 @@ import time
 import numpy as np
 
 from . import protocol as P
+from .base_peer import base_ip
 from .rag_gripper import STATE_CLOSING_BLOCKED, STATE_OPENING_BLOCKED, STATE_WAIT, VirtualRAGGripper
 
 log = logging.getLogger("marvin.twin")
@@ -112,7 +113,10 @@ class _ArmState:
         self.joint_cmd = None         # last commanded target (deg, np.array(7))
         self.joint_k = np.zeros(7, np.float32)
         self.joint_d = np.zeros(7, np.float32)
-        # trajectory upload/playback
+        self.clear_trajectory()
+
+    def clear_trajectory(self):
+        self.traj_batches = []      # indexed by native SDK batch serial for retries
         self.traj_expected = 0
         self.traj_points = []         # list of np.array(7) deg
         self.traj_state = 0           # 0 none, 1 receiving, 2 received, >=3 running
@@ -141,6 +145,7 @@ class VirtualMarvinController:
         self.grippers = [VirtualRAGGripper(dev_id=gripper_dev_ids[0]),
                          VirtualRAGGripper(dev_id=gripper_dev_ids[1])]
         self._ch_out = []             # queued b'CH' reply frames
+        self._base_ip = base_ip()
         self._client_addr = None      # learned from first received packet
         self._sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         self._sock.setblocking(False)
@@ -194,20 +199,26 @@ class VirtualMarvinController:
             self.grippers[index] = fresh
             self._send_gripper_target(index, fresh)
         for index, position in enumerate(startup_positions_deg):
+            self.physics.set_drive_gains(index, None)
             self.physics.set_joint_target(index, position, np.zeros(7))
 
     def _spin(self):
         period = 1.0 / self.state_hz
-        next_t = time.monotonic()
+        next_t = previous_tick = time.monotonic()
         while not self._stop.is_set():
             with self._state_lock:
-                self._drain_rx()
-                self._tick_trajectories(period)
+                now = time.monotonic()
+                # The SDK's 50 Hz trajectory clock advances during rendering and OS scheduling delays.
+                # Advance active paths before accepting a new RUN so it starts at its first sample.
+                elapsed = now - previous_tick
+                self._tick_trajectories(elapsed)
+                previous_tick = now
                 measured_grips = (self.physics.get_gripper_state()
                                   if hasattr(self.physics, 'get_gripper_state') else None)
                 for i, g in enumerate(self.grippers):
-                    g.tick(period, None if measured_grips is None else measured_grips[i])
+                    g.tick(elapsed, None if measured_grips is None else measured_grips[i])
                     self._send_gripper_target(i, g)
+                self._drain_rx()
                 if self._client_addr is not None:
                     self._send_state()
                     while self._ch_out:
@@ -228,6 +239,8 @@ class VirtualMarvinController:
                 return
             except OSError:
                 return
+            if addr[0] != self._base_ip:
+                continue
             if self._client_addr is None:
                 log.info("SDK client connected from %s:%d", *addr)
             self._client_addr = addr
@@ -246,6 +259,12 @@ class VirtualMarvinController:
             # The SDK reads VERSION using its command framing before it sends any
             # arm mode commands. Older FX clients use the original register value.
             self.params["VERSION"] = self._versions[buf[:2]]
+            try:
+                for ins, payload in cells:
+                    self._check_supported(ins, payload)
+            except (ValueError, struct.error) as error:
+                log.warning("controller request rejected: %s", error)
+                continue
             tags = []
             uploads = []
             frame_ok = True
@@ -262,6 +281,7 @@ class VirtualMarvinController:
                 except Exception:
                     frame_ok = False
                     log.exception("error applying cell ins=%d", ins)
+                    break
             # The SDK waits for each datagram's tag. Publish it before reading the next datagram.
             if frame_ok:
                 for tag in tags:
@@ -278,6 +298,20 @@ class VirtualMarvinController:
                 log.warning("unconfirmed trajectory upload batches=%s", uploads)
 
     # ------------------------------------------------------------------ commands
+    @staticmethod
+    def _check_supported(ins, payload):
+        if ins in (P.CMD_CFG_OPERATION, P.CMD_RET_REQUES):
+            return
+        base = ins - 100 if ins >= 200 else ins
+        if base == P.CMD_TRANS_STATE and struct.unpack("<i", payload)[0] not in (0, 1, 3):
+            raise ValueError("virtual controller supports idle, position and joint impedance modes")
+        if base == P.CMD_SET_IMP_TYPE and struct.unpack("<i", payload)[0] not in (0, 1):
+            raise ValueError("Cartesian impedance and force control require a calibrated controller model")
+        if base == P.CMD_SET_ZERO_SP and struct.unpack("<i6f", payload)[0] != 0:
+            raise ValueError("drag teaching is unavailable on the virtual controller")
+        if base in (P.CMD_SET_FORCE_CMD, P.CMD_SET_PVT_CMD, P.CMD_SET_ESTVEL_STEPS):
+            raise ValueError(f"virtual controller cannot execute cell {ins}")
+
     def _apply_cell(self, ins, payload):
         if ins == P.CMD_CFG_OPERATION:
             self._handle_cfg(payload)
@@ -296,52 +330,54 @@ class VirtualMarvinController:
                 log.info("arm %s vel/acc ratio = %d%%/%d%%", name, arm.vel_ratio, arm.acc_ratio)
         elif base == P.CMD_SET_JOINT_CMD:
             # legacy: 7 float32; 100343: int32 serial + 7 float32
-            off = 4 if len(payload) >= 32 else 0
-            joints = np.frombuffer(payload, dtype="<f4", count=7, offset=off).copy()
-            if arm.cur_state in (1, 3):
-                arm.joint_cmd = joints
-                # ========================================
-                # MODIFICATION START: make direct position commands static PD targets
-                # ========================================
-                self.physics.set_joint_target(
-                    arm_idx,
-                    joints,
-                    np.zeros(7, dtype=np.float64),
-                )
-                # ========================================
-                # MODIFICATION END: make direct position commands static PD targets
-                # ========================================
-                if self.log_commands:
-                    log.info("arm %s joint cmd: %s", name, np.round(joints, 2))
-            else:
-                log.warning("arm %s joint cmd ignored (state=%d)", name, arm.cur_state)
-        elif base == P.CMD_SET_JOINT_KD:
-            vals = np.frombuffer(payload, dtype="<f4", count=14)
-            arm.joint_k, arm.joint_d = vals[:7].copy(), vals[7:].copy()
+            if len(payload) not in (28, 32):
+                raise ValueError(f"arm {name} invalid joint command length")
+            if arm.cur_state != 1 and not (arm.cur_state == 3 and arm.imp_type == 1):
+                raise ValueError(f"arm {name} cannot follow joint command in mode {arm.cur_state}")
+            joints = np.frombuffer(payload, dtype="<f4", count=7, offset=len(payload)-28)
+            self.physics.set_joint_target(arm_idx, joints, np.zeros(7))
+            arm.joint_cmd = joints.copy()
             if self.log_commands:
-                log.info("arm %s joint K/D set (accepted; torque physics not emulated)", name)
+                log.info("arm %s joint cmd: %s", name, np.round(joints, 2))
+        elif base == P.CMD_SET_JOINT_KD:
+            vals = np.asarray(struct.unpack("<14f", payload), dtype=np.float32)
+            if not np.isfinite(vals).all() or (vals < 0).any():
+                raise ValueError(f"arm {name} received invalid joint gains")
+            arm.joint_k, arm.joint_d = vals[:7].copy(), vals[7:].copy()
+            self._update_drive_gains(arm_idx)
         elif base == P.CMD_SET_IMP_TYPE:
-            arm.imp_type = struct.unpack_from("<i", payload)[0]
+            arm.imp_type, = struct.unpack("<i", payload)
+            self._update_drive_gains(arm_idx)
             if self.log_commands:
                 log.info("arm %s impedance type = %d", name, arm.imp_type)
         elif base == P.CMD_INIT_TRAJ:
-            arm.traj_expected = struct.unpack_from("<i", payload)[0]
-            arm.traj_points = []
+            expected, = struct.unpack("<i", payload)
+            if expected <= 0 or arm.traj_state >= 3:
+                raise ValueError(f"arm {name} cannot initialize {expected} points in trajectory state {arm.traj_state}")
+            arm.clear_trajectory()
+            arm.traj_expected = expected
             arm.traj_state = 1
-            if self.log_commands:
-                log.info("arm %s trajectory init: %d points expected", name, arm.traj_expected)
         elif base == P.CMD_SET_TRAJ:
-            serial = struct.unpack_from("<i", payload)[0]
-            pts = np.frombuffer(payload, dtype="<f4", offset=4)
-            arm.traj_points.extend(pts.reshape(-1, 7).astype(np.float64))
-            if len(arm.traj_points) >= arm.traj_expected > 0:
-                arm.traj_state = 2
-                if self.log_commands:
-                    log.info("arm %s trajectory received: %d points (%.1f s @50Hz)",
-                             name, len(arm.traj_points), len(arm.traj_points) * TRAJ_DT)
-            return name, serial, pts.size // 7, len(arm.traj_points), arm.traj_expected
+            serial, = struct.unpack_from("<i", payload)
+            pts = np.frombuffer(payload, dtype="<f4", offset=4).reshape(-1, 7)
+            if arm.traj_state not in (1, 2, 3) or not 1 <= len(pts) <= 50 or not np.isfinite(pts).all():
+                raise ValueError(f"arm {name} invalid trajectory batch {serial} in state {arm.traj_state}")
+            if 0 <= serial < len(arm.traj_batches):
+                if payload != arm.traj_batches[serial]:
+                    raise ValueError(f"arm {name} conflicting repeat of trajectory batch {serial}")
+            else:
+                if (arm.traj_state != 1 or serial != len(arm.traj_batches)
+                        or len(arm.traj_points) + len(pts) > arm.traj_expected):
+                    raise ValueError(f"arm {name} unexpected trajectory batch {serial}")
+                arm.traj_points.extend(pts.astype(np.float64))
+                arm.traj_batches.append(payload)
+                if len(arm.traj_points) == arm.traj_expected:
+                    arm.traj_state = 2
+            return name, serial, len(pts), len(arm.traj_points), arm.traj_expected
         elif base == P.CMD_RUN_TRAJ:
-            if arm.traj_state == 2 and arm.traj_points:
+            if arm.cur_state != 1 or arm.traj_state not in (2, 3) or not arm.traj_points:
+                raise ValueError(f"arm {name} cannot run trajectory in mode {arm.cur_state}, trajectory state {arm.traj_state}")
+            if arm.traj_state == 2:
                 arm.traj_state = 3
                 arm.traj_play_idx = 0.0
                 arm.joint_cmd, velocity = trajectory_reference_deg(arm.traj_points, 0.)
@@ -349,49 +385,57 @@ class VirtualMarvinController:
                 if self.log_commands:
                     log.info("arm %s trajectory playback started", name)
         elif base == P.CMD_STOP_TRAJ:
-            if arm.traj_state in (1, 2):
-                log.warning("arm %s stopped during upload: received %d/%d points, state %d",
-                            name, len(arm.traj_points), arm.traj_expected, arm.traj_state)
-            arm.traj_state = 0
-            arm.traj_points = []
-            # ========================================
-            # MODIFICATION START: stop with a zero desired joint velocity
-            # ========================================
-            if arm.joint_cmd is not None:
-                self.physics.set_joint_target(
-                    arm_idx,
-                    arm.joint_cmd,
-                    np.zeros(7, dtype=np.float64),
-                )
-            # ========================================
-            # MODIFICATION END: stop with a zero desired joint velocity
-            # ========================================
-        elif base in (P.CMD_SET_TOOL, P.CMD_SET_CART_KD, P.CMD_SET_ZERO_SP,
-                      P.CMD_SET_FORCE_PIDUL, P.CMD_SET_FORCE_CMD, P.CMD_SET_PVT_CMD,
-                      P.CMD_SET_ESTVEL_STEPS):
-            if self.log_commands:
-                log.info("arm %s cell %d accepted (no-op in twin)", name, base)
+            if arm.traj_state >= 3:
+                self._hold_measured(arm_idx)
+            arm.clear_trajectory()
+        elif base == P.CMD_SET_TOOL:
+            values = struct.unpack("<16f", payload)
+            inn = self.dcss.m_In[arm_idx]
+            inn.m_ToolKine[:], inn.m_ToolDyn[:] = values[:6], values[6:]
+        elif base == P.CMD_SET_ZERO_SP:
+            drag, *parameters = struct.unpack("<i6f", payload)
+            self.dcss.m_In[arm_idx].m_DragSpType = drag
+            self.dcss.m_In[arm_idx].m_DragSpPara[:] = parameters
+        elif base == P.CMD_SET_CART_KD:
+            *gains, frame = struct.unpack("<14fi", payload)
+            inn = self.dcss.m_In[arm_idx]
+            inn.m_Cart_KD_Type = frame
+            inn.m_Cart_K[:], inn.m_Cart_KN = gains[:6], gains[6]
+            inn.m_Cart_D[:], inn.m_Cart_DN = gains[7:13], gains[13]
+        elif base == P.CMD_SET_FORCE_PIDUL:
+            frame, *values = struct.unpack("<i14f", payload)
+            inn = self.dcss.m_In[arm_idx]
+            inn.m_Force_Type = frame
+            inn.m_Force_Dir[:], inn.m_Force_PIDUL[:], inn.m_Force_AdjLmt = values[:6], values[6:13], values[13]
         else:
-            log.warning("unknown cell ins=%d (%d bytes)", ins, len(payload))
+            raise ValueError(f"unsupported controller cell {ins}")
+
+    def _hold_measured(self, arm_idx):
+        pos, _ = self.physics.get_joint_state()
+        arm = self.arms[arm_idx]
+        arm.joint_cmd = pos[arm_idx].copy()
+        self.physics.set_joint_target(arm_idx, arm.joint_cmd, np.zeros(7))
+
+    def _update_drive_gains(self, arm_idx):
+        arm = self.arms[arm_idx]
+        if arm.cur_state == 3 and arm.imp_type == 1:
+            # SDK joint gains are specified per degree. Both solvers use radians.
+            gains = (tuple(np.rad2deg(arm.joint_k.astype(float))),
+                     tuple(np.rad2deg(arm.joint_d.astype(float))))
+        else:
+            gains = None
+        self.physics.set_drive_gains(arm_idx, gains)
 
     def _trans_state(self, arm_idx, state):
         arm = self.arms[arm_idx]
-        if state in (1, 3):
-            # entering a follow mode: hold current pose until a command arrives
-            pos_deg, _ = self.physics.get_joint_state()
-            arm.joint_cmd = pos_deg[arm_idx].copy()
-            # ========================================
-            # MODIFICATION START: enter follow mode with a stationary reference
-            # ========================================
-            self.physics.set_joint_target(
-                arm_idx,
-                arm.joint_cmd,
-                np.zeros(7, dtype=np.float64),
-            )
-            # ========================================
-            # MODIFICATION END: enter follow mode with a stationary reference
-            # ========================================
+        if arm.cur_state == state:
+            if state == 0:
+                arm.clear_trajectory()
+            return
+        arm.clear_trajectory()
+        self._hold_measured(arm_idx)
         arm.cur_state = state
+        self._update_drive_gains(arm_idx)
         if self.log_commands:
             names = {0: "IDLE(servo off)", 1: "POSITION", 2: "PVT", 3: "TORQUE", 4: "RELEASE"}
             log.info("arm %s -> state %d %s", "AB"[arm_idx], state, names.get(state, "?"))
@@ -409,8 +453,20 @@ class VirtualMarvinController:
         if pins == P.CFG_OP_SET_INT32:
             self.params[name] = int(value_i)
             d.m_ParaValueI = int(value_i)
-            if name.startswith("EMCY"):
-                self._trans_state(int(name[4:] or 0), 0)   # soft stop -> idle
+            if name in ("RESET0", "RESET1") and value_i == 0:
+                arm_idx = int(name[-1])
+                arm = self.arms[arm_idx]
+                arm.err_code = 0
+                if arm.cur_state == 100:
+                    arm.cur_state = 0
+                    self._hold_measured(arm_idx)
+                    self._update_drive_gains(arm_idx)
+                for axis in range(7):
+                    self.params[f"SERVO{arm_idx}ERR{axis}"] = 0
+            elif name in ("RESETS0", "RESETS1") and 0 <= value_i < 7:
+                self.params[f"SERVO{name[-1]}ERR{value_i}"] = 0
+            elif name in ("EMCY0", "EMCY1"):
+                self._trans_state(int(name[-1]), 0)   # soft stop -> idle
         elif pins == P.CFG_OP_SET_DOUBLE:
             self.params[name] = float(value_f)
             d.m_ParaValueF = float(value_f)
@@ -447,7 +503,7 @@ class VirtualMarvinController:
             arm.traj_play_idx += dt / TRAJ_DT
             if arm.traj_play_idx >= len(arm.traj_points) - 1:
                 target = arm.traj_points[-1]
-                arm.traj_state = 0
+                arm.clear_trajectory()
                 # ========================================
                 # MODIFICATION START: hold the final point with zero desired velocity
                 # ========================================

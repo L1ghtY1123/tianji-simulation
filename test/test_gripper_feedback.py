@@ -67,6 +67,22 @@ class GripperFeedbackTests(unittest.TestCase):
         self.assertEqual(gripper.open_fraction, 0.)
         self.assertEqual(gripper.action_state, 5)
 
+    def test_encoder_jitter_at_contact_reports_blocked_without_changing_position(self):
+        gripper = VirtualRAGGripper()
+        gripper.target = gripper.command_position = 0.
+        for sample in range(24):
+            counts = 5136 if sample % 2 else 5139
+            gripper.tick(.02, counts / POS_MAX)
+        self.assertEqual(gripper.action_state, 5)
+        self.assertEqual(round(gripper.position), 5136)
+
+    def test_slow_progress_toward_target_remains_in_motion(self):
+        gripper = VirtualRAGGripper()
+        gripper.target = gripper.command_position = 0.
+        for counts in range(5200, 5160, -1):
+            gripper.tick(.02, counts / POS_MAX)
+            self.assertEqual(gripper.action_state, 4)
+
     def test_opening_uses_target_and_reports_measured_motion(self):
         gripper = VirtualRAGGripper()
         gripper.target = 0.

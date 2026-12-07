@@ -48,6 +48,7 @@ class VirtualRAGGripper:
         self.error = 0
         self._stationary_s = 0.
         self._has_feedback = False
+        self._remaining_at_progress = None
 
     @property
     def open_fraction(self):
@@ -73,7 +74,16 @@ class VirtualRAGGripper:
         self._has_feedback = measured_open_fraction is not None
         measured = (max(0., min(1., measured_open_fraction)) * POS_MAX
                     if self._has_feedback else self.command_position)
-        self._stationary_s = self._stationary_s + dt if abs(measured - self.position) < 1. else 0.
+        remaining = abs(self.target - measured)
+        # Contact can jitter by a few encoder counts. A blocked drive has stopped making
+        # measurable progress toward its target after the motor reference has arrived.
+        if (not self._has_feedback or self.command_position != self.target or
+                self._remaining_at_progress is None or
+                self._remaining_at_progress - remaining >= POSITION_TOLERANCE_COUNTS):
+            self._remaining_at_progress = remaining
+            self._stationary_s = 0.
+        else:
+            self._stationary_s += dt
         self.position = measured
 
     # ------------------------------------------------------------------ protocol
@@ -101,6 +111,7 @@ class VirtualRAGGripper:
             elif reg == REG_POSITION and len(payload) >= 2:
                 self.target = float(min(POS_MAX, struct.unpack_from("<H", payload)[0]))
                 self._stationary_s = 0.
+                self._remaining_at_progress = None
             elif reg == REG_ERROR:
                 self.error = 0
             return None                     # writes are not acknowledged

@@ -8,7 +8,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def test_defaults_do_not_require_sibling_checkouts(tmp_path):
     assert project_paths.resolve_robot_urdf(environ={}, simulation_root=tmp_path) == tmp_path / "assets/marvin_urdf/marvin_with_grippers.urdf"
-    assert project_paths.resolve_calibration(environ={}, simulation_root=tmp_path) == tmp_path / "resources/cameras/calibration.json"
+    assert project_paths.resolve_calibration(environ={}, simulation_root=tmp_path) == tmp_path / "resources/rgbd/calibration.json"
 
 def test_explicit_data_paths_override_defaults(tmp_path):
     paths = {"TIANJI_SIM_ROBOT_URDF": str(tmp_path / "robot.urdf"), "TIANJI_SIM_CALIBRATION": str(tmp_path / "calibration.json")}

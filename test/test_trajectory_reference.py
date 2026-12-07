@@ -4,6 +4,7 @@
 import os
 import sys
 import unittest
+from unittest.mock import patch
 
 import numpy as np
 
@@ -113,7 +114,32 @@ class ContinuousTrajectoryReferenceTests(unittest.TestCase):
         self.assertEqual(arm.traj_state, 0)
         self.assertIsNone(positions[1])
 
-    def test_stop_cancels_continuous_playback_and_holds_last_reference(self):
+    def test_scheduler_delay_advances_an_uploaded_path_by_elapsed_time(self):
+        with patch.object(controller_module.socket, 'socket'):
+            controller = controller_module.VirtualMarvinController(PhysicsMailbox(), log_commands=False)
+        arm = controller.arms[0]
+        arm.traj_points = [[0.] * 7, [.2] * 7, [.4] * 7]
+        arm.traj_state = 2
+        arm.cur_state = 1
+        clock = [10.]
+        passes = [0]
+        def receive():
+            if passes[0] == 0:
+                controller._apply_cell(controller_module.P.CMD_RUN_TRAJ, b'')
+                clock[0] += .06
+            else:
+                controller._stop.set()
+            passes[0] += 1
+        controller._drain_rx = receive
+        with patch.object(controller_module.time, 'monotonic', side_effect=lambda: clock[0]), \
+             patch.object(controller_module.time, 'sleep'):
+            controller._spin()
+        self.assertEqual(arm.traj_state, 0)
+        positions, velocities, _ = controller.physics.consume()
+        np.testing.assert_allclose(positions[0], [.4] * 7)
+        np.testing.assert_allclose(velocities[0], [0.] * 7)
+
+    def test_stop_cancels_continuous_playback_and_holds_measured_position(self):
         controller = controller_module.VirtualMarvinController.__new__(controller_module.VirtualMarvinController)
         controller.physics = PhysicsMailbox()
         controller.arms = [controller_module._ArmState(), controller_module._ArmState()]
@@ -122,11 +148,12 @@ class ContinuousTrajectoryReferenceTests(unittest.TestCase):
         arm.traj_state = 3
         arm.traj_points = [[0.] * 7, [.2] * 7, [.4] * 7]
         controller._tick_trajectories(.01)
-        before, _, _ = controller.physics.consume()
+        measured = np.array([[.03] * 7, [0.] * 7])
+        controller.physics.publish_state(measured, np.zeros((2,7)))
         controller._apply_cell(controller_module.P.CMD_STOP_TRAJ, b'')
         controller._tick_trajectories(.02)
         after, velocities, _ = controller.physics.consume()
-        np.testing.assert_array_equal(after[0], before[0])
+        np.testing.assert_array_equal(after[0], measured[0])
         np.testing.assert_array_equal(velocities[0], np.zeros(7))
         self.assertEqual(arm.traj_state, 0)
 

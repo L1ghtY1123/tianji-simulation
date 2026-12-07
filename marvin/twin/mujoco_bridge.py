@@ -608,7 +608,7 @@ def run_twin_sim_mujoco(
             # ========================================
             # MODIFICATION START: apply PD to startup hold or live q/qd references
             # ========================================
-            targets, target_velocities, grips, grip_torque = adapter.consume(include_gripper_torque=True)
+            targets, target_velocities, grips, grip_torque, drive_gains = adapter.consume_drive_command()
             for i in (0, 1):
                 if targets[i] is not None:
                     desired_positions_deg[i] = targets[i].copy()
@@ -622,13 +622,14 @@ def run_twin_sim_mujoco(
                             target_velocities[i].copy()
                         )
                 torque_limits = model.actuator_forcerange[arm_act[i], 1]
+                kp, kd = drive_gains[i] or (ARM_KP, ARM_KD)
                 data.ctrl[arm_act[i]] = joint_pd_torque(
                     q_des_rad=np.radians(desired_positions_deg[i]),
                     qd_des_rad_s=np.radians(desired_velocities_deg_s[i]),
                     q_rad=data.qpos[arm_q[i]],
                     qd_rad_s=data.qvel[arm_v[i]],
-                    kp=ARM_KP,
-                    kd=ARM_KD,
+                    kp=kp,
+                    kd=kd,
                     torque_limit=torque_limits,
                 )
                 command = (grips[i], grip_torque[i])

@@ -1,0 +1,37 @@
+# Layer on the existing private service. Base keeps the same address and scene volume.
+services:
+  simulation:
+    image: ${TIANJI_ISAAC_IMAGE:-tianji-isaac-headless:6.0.1}
+    cpu_quota: 80000
+    shm_size: 1gb
+    stop_grace_period: 40s
+    environment: !override
+      PYTHONUNBUFFERED: '1'
+      PYTHONDONTWRITEBYTECODE: '1'
+      TIANJI_SIM_CONSOLE_IP: ${TIANJI_SIM_CONSOLE_IP:-${TIANJI_SIM_PREFIX:-172.29.79}.2}
+      OMNI_KIT_ACCEPT_EULA: 'YES'
+      NVIDIA_DRIVER_CAPABILITIES: graphics,compute,utility,display
+      OPENBLAS_NUM_THREADS: '1'
+      OMP_NUM_THREADS: '1'
+    volumes: !override
+      - ../:/opt/simulation:ro
+      - simulation-state:/var/lib/tianji-simulation
+      - ${TIANJI_ISAAC_ENV:-/mnt/ssd/RoboLab/.venv}:/opt/isaac-env:ro
+      - ${TIANJI_ROBOLAB_ASSETS:-/mnt/ssd/RoboLab/assets}:/opt/robolab/assets:ro
+      - ${TIANJI_M6_RELEASE:-/mnt/tnas/environment/TIANJI_PICKPLACE_ATLASBLUE_M6_UPSTREAM_SELF_OFF_RC1}:/opt/release/TIANJI_PICKPLACE_ATLASBLUE_M6_UPSTREAM_SELF_OFF_RC1:ro
+      - isaac-cache:/root/.cache
+      - type: volume
+        source: kit-cache
+        target: /opt/isaac-env/lib/python3.12/site-packages/isaacsim/kit/cache
+        volume: {nocopy: true}
+    entrypoint: [/opt/isaac-env/bin/python, scripts/run_digital_twin.py, --backend, isaac]
+    command: [--bind-ip, 0.0.0.0, --scene-bind, 0.0.0.0, --scene-api-port,
+              '${JODELL_SIM_SCENE_PORT:-8767}', --scene-data-dir, /var/lib/tianji-simulation/isaac,
+              --camera-bind, 0.0.0.0, --camera-port, '${TIANJI_MUJOCO_CAMERA_PORT:-8766}',
+              --camera-fps, '10', --quiet]
+    healthcheck:
+      test: [CMD, /usr/bin/python3.12, -c, "import urllib.request as u; u.urlopen('http://127.0.0.1:${JODELL_SIM_SCENE_PORT:-8767}/v1/health',timeout=3); u.urlopen('http://127.0.0.1:${TIANJI_MUJOCO_CAMERA_PORT:-8766}/v1/health',timeout=3)"]
+      start_period: 180s
+volumes:
+  isaac-cache: {}
+  kit-cache: {}

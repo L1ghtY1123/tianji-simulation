@@ -19,7 +19,8 @@ def test_generic_mesh_compiles_color_and_separate_collision_without_cad(tmp_path
     monkeypatch.setenv('TIANJI_CAD_ROOT',str(tmp_path/'no-library'))
     state=SceneState(tmp_path)
     identifier=state.assets.put(resource())
-    cfg=dict(schema_version=1,objects=[item('imported','mesh',asset_id=identifier,color_rgba=[.2,.4,.8,1]),
+    cfg=dict(schema_version=1,objects=[item('imported','mesh',asset_id=identifier,color_rgba=[.2,.4,.8,1],
+                                                pose_wxyz=[.8,-.7,1,1,0,0,0]),
                                     item('second','mesh',asset_id=identifier,pose_wxyz=[.5,0,1,1,0,0,0])])
     state.replace_configuration(cfg,expected_revision=1)
     runtime=build_marvin_runtime()

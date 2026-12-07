@@ -1,6 +1,7 @@
 import base64
 import io
 import json
+import time
 import unittest
 from urllib.error import HTTPError
 from urllib.request import ProxyHandler, build_opener
@@ -29,7 +30,7 @@ class CalibratedRGBDTests(unittest.TestCase):
 
         try:
             with server._condition:
-                server._latest = dict(ok=True, configuration_revision=4)
+                server._latest = server.frame_packet({}, {}, time.monotonic_ns() // 1000, 0., '1:4', 4)
             self.assertEqual(read('frames')[0], 200)
             scene.update(ready=False, config_revision=5)
             self.assertEqual(read('frames')[0], 503)
@@ -38,8 +39,8 @@ class CalibratedRGBDTests(unittest.TestCase):
             scene['ready'] = True
             self.assertEqual(read('frames')[0], 503)
             with server._condition:
-                server._latest = dict(ok=True, configuration_revision=5)
-            self.assertEqual(read('frames'), (200, dict(ok=True, configuration_revision=5)))
+                server._latest = server.frame_packet({}, {}, time.monotonic_ns() // 1000, 0., '1:5', 5)
+            self.assertEqual(read('frames'), (200, server._latest))
             self.assertEqual(read('health')[0], 200)
         finally:
             server.close()

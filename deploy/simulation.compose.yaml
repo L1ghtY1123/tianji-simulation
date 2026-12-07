@@ -19,6 +19,7 @@ services:
       - ${HOME}/.cache/tianji-simulation/${TIANJI_SIM_INSTANCE:-default}.Xauthority:/tmp/tianji-xauthority:ro
     environment:
       PYTHONDONTWRITEBYTECODE: '1'
+      TIANJI_SIM_CONSOLE_IP: ${TIANJI_SIM_CONSOLE_IP:-${TIANJI_SIM_PREFIX:-172.29.79}.2}
       MUJOCO_GL: egl
       DISPLAY: ${DISPLAY:-:0}
       XAUTHORITY: /tmp/tianji-xauthority

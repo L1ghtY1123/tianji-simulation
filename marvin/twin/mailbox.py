@@ -22,9 +22,10 @@ import numpy as np
 
 class PhysicsMailbox:
     def __init__(self):
-        self._lock = threading.Lock()
+        self._lock = threading.RLock()
         self._pos_deg = np.zeros((2, 7))
         self._vel_deg = np.zeros((2, 7))
+        self._drive_gains = [None, None]  # None selects the native position servo or brake hold
         self._target_deg = [None, None]       # pending joint targets per arm
         # ========================================
         # MODIFICATION START: store desired joint velocity with each target
@@ -68,6 +69,10 @@ class PhysicsMailbox:
     # MODIFICATION END: accept standard PD trajectory references
     # ========================================
 
+    def set_drive_gains(self, arm_idx, gains):
+        with self._lock:
+            self._drive_gains[arm_idx] = gains
+
     def set_gripper_fraction(self, arm_idx, fraction):
         with self._lock:
             self._grip_fraction[arm_idx] = float(fraction)
@@ -89,6 +94,11 @@ class PhysicsMailbox:
             raise ValueError('gripper feedback requires two measured open fractions within [0,1]')
         with self._lock:
             self._measured_grip_fraction = values.tolist()
+
+    def consume_drive_command(self):
+        """Read a coherent servo command, including the per-arm control gains."""
+        with self._lock:
+            return (*self.consume(include_gripper_torque=True), tuple(self._drive_gains))
 
     def consume(self, *, include_gripper_torque=False):
         with self._lock:
